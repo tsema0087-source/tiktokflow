@@ -84,7 +84,7 @@ jobs:
           if [ -n "${KEYSTORE_ARGS:-}" ]; then
             export TIKTOKFLOW_KEYSTORE_PASSWORD="$KS_PASS"
           fi
-          ./build.sh apk/tiktok.apk ${KEYSTORE_ARGS:-}
+          bash build.sh apk/tiktok.apk ${KEYSTORE_ARGS:-}
 
       - name: Keep the result
         uses: actions/upload-artifact@v4
