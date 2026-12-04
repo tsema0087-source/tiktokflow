@@ -704,7 +704,6 @@ public class SettingsActivity extends Activity {
         final boolean searching = searchQuery.length() > 0;
         if (settingsGroup == 0 && !searching) {
             if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
-            if (!donateClosed && (!supporter() || bannerAlways())) column.addView(donateBanner());
             column.addView(groupNavigation());
             column.addView(wrap(actionRow("info",Local.of("Обучение"),null,() -> Tutorial.show(this))));
             column.addView(versions());

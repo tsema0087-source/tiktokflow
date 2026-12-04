@@ -51,10 +51,10 @@ public final class Launcher {
     }
 
     /** The two Material icons as they were until 2.1.0, kept for whoever had them. */
-    static final String[] LEGACY = {"materialyou", "material3"};
+    static final String[] LEGACY = {};
 
     /** Each old one, and the one redrawn in its place. */
-    private static final String[] REDRAWN = {"margyrialyou", "margyrial3"};
+    private static final String[] REDRAWN = {};
 
     private static final String KEY_LEGACY = "icons_legacy";
 
@@ -97,7 +97,7 @@ public final class Launcher {
 
     static boolean legacyOffered() {
         SharedPreferences prefs = prefs();
-        return legacy(chosen()) || (prefs != null && prefs.getBoolean(KEY_LEGACY, false));
+        return false;
     }
 
     public static String nameOf(String which) {

@@ -653,27 +653,19 @@ class Build:
         ("grafiti", "Графити"),
         ("shine", "Блестящий"),
         ("tiktok", "Косплей на ТикТок"),
-        ("materialyou", "Margyrial You"),
-        ("material3", "Margyrial 3"),
         ("doodle", "Doodle"),
         ("glitch", "Глитч"),
         ("google", "Google"),
         ("dotted", "Точечная"),
         ("terminal", "Терминал"),
         ("yaai", "You are an idiot!"),
-        ("deltamargyt", "Deltamargyt"),
-        ("mteam", "Mteam"),
         ("deled", "сиводня йа нарисават картино"),
-        ("margytcraft", "Tiktokflowcraft"),
         ("tigr", "айй тигрр"),
         ("govno", "че за говно"),
         ("glamour", "Гламурная"),
         ("tilcayo", "Толстый тилкайо"),
-        # redrawn in 2.1.0. New ones go at the end: a launcher entry is named
-        # by its place here, and a place that changed would change the icon of
-        # whoever had picked it. The old two stay as they were, under Legacy
-        ("margyrialyou", "Margyrial You"),
-        ("margyrial3", "Margyrial 3"),
+        # New ones go at the end: a launcher entry is named by its place here,
+        # and a place that changed would change the icon of whoever had picked it.
         # 2.3.0: the default is the Vice City picture now, so the mint note is a choice like the others
         ("classic", "Обычный Tiktokflow"),
     ]

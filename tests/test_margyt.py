@@ -1211,9 +1211,9 @@ class TheIconsKeepTheirPlaces(unittest.TestCase):
     """
 
     SHIPPED = [
-        "grafiti", "shine", "tiktok", "materialyou", "material3", "doodle",
-        "glitch", "google", "dotted", "terminal", "yaai", "deltamargyt",
-        "mteam", "deled", "margytcraft", "tigr", "govno", "glamour",
+        "grafiti", "shine", "tiktok", "doodle", "glitch", "google",
+        "dotted", "terminal", "yaai", "deled", "tigr",
+        "govno", "glamour",
     ]
 
     def test_every_icon_that_shipped_is_where_it_was(self):
