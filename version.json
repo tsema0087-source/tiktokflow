@@ -1,0 +1,9 @@
+{
+  "_comment": "What the app checks to know whether it is out of date. It reads this from the project's own git server at startup and every five minutes; the badges come from the same box.",
+  "version": "2.5",
+  "title": "reTiktokflow",
+  "url": "https://git.narez.xyz/narezany/MargyT/releases/download/v2.5/margyt.apk",
+  "notes": "New settings: a header in the accent colour, quick buttons, section tiles, import and export. Liquid Glass like iPhone settings, Fluent like Windows 11. The mod hooks into TikTok with LSPlant, with about half as many edits to TikTok's code. A \"Not interested\" button in the feed, video quality choice and H.264 for weak phones. Hotfixes: small fixes arrive without a new version. Feed auto-scroll and picture-in-picture in the long-press menu. \"Material Slop\" in Silly things. Settings are translated into English and Ukrainian.",
+  "notes_ru": "Новые настройки: шапка в цвет акцента, быстрые кнопки, плитки разделов, импорт и экспорт. Liquid Glass как настройки iPhone, Fluent как Windows 11. Мод цепляется к TikTok хуками LSPlant, правок в коде TikTok почти вдвое меньше. Кнопка «Не интересно» в ленте, выбор качества видео и H.264 для слабых телефонов. Заплатки: мелкие исправления приходят без новой версии. Автопрокрутка ленты и «картинка в картинке» в меню долгого нажатия. «Материал слоп» в смешнявках. Настройки переведены на английский и украинский.",
+  "notes_uk": "Нові налаштування: шапка в колір акценту, швидкі кнопки, плитки розділів, імпорт і експорт. Liquid Glass як налаштування iPhone, Fluent як Windows 11. Мод чіпляється до TikTok хуками LSPlant, правок у коді TikTok майже вдвічі менше. Кнопка «Не цікаво» у стрічці, вибір якості відео та H.264 для слабких телефонів. Латки: дрібні виправлення приходять без нової версії. Автопрокрутка стрічки й «картинка в картинці» в меню довгого натискання. «Матеріал слоп» у смішнявках. Налаштування перекладено англійською та українською."
+}
