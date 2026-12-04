@@ -76,6 +76,10 @@ jobs:
           fi
         shell: bash
 
+      # The builder resizes icons with Pillow (the README says it does not, but build.py imports it).
+      - name: Install Python packages
+        run: pip install pillow
+
       - name: Build
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
