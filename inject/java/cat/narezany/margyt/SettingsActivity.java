@@ -5463,7 +5463,6 @@ public class SettingsActivity extends Activity {
             case 2: return Local.of("Профиль");
             case 3: return Local.of("Лента и видео");
             case 4: return Local.of("Инструменты");
-            case 5: return Local.of("О проекте");
             case 6: return Local.of("Плагины");
             case 7: return Local.of("Чаты, серии, уведомления");
             case 8: return Text.FUN;
@@ -5494,7 +5493,7 @@ public class SettingsActivity extends Activity {
                 Local.of("Серии и уведомления"), Text.FUN_NOTE};
         // Shelf order on screen: what people touch daily first, the project itself last.
         // Lite has the shelves that have something on them for it
-        int[] shelf = Version.LITE ? new int[] {1, 3, 2, 4, 8, 5} : new int[] {1, 2, 3, 7, 4, 6, 8, 5};
+        int[] shelf = Version.LITE ? new int[] {1, 3, 2, 4, 8} : new int[] {1, 2, 3, 7, 4, 6, 8};
         for (int n = 0; n < shelf.length; n++) {
             final int i = shelf[n];
             final int chosen = i;

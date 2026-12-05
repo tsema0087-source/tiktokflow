@@ -484,9 +484,9 @@ final class Text {
     // ----------------------------------------------- fixes without an apk
 
     static final String MADE_BY = pick(
-            "Сделал @narezany · GPL-3.0 с доп. условиями",
-            "Зробив @narezany · GPL-3.0 з дод. умовами",
-            "Made by @narezany · GPL-3.0 with additional terms");
+            "Сделал @jeffryepstein900 · GPL-3.0 с доп. условиями",
+            "Зробив @jeffryepstein900 · GPL-3.0 з дод. умовами",
+            "Made by @jeffryepstein900 · GPL-3.0 with additional terms");
 
     static final String TAGS = pick("Фильтр хештегов", "Фільтр хештегів", "Hashtag filter");
 
