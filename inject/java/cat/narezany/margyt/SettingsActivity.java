@@ -767,6 +767,8 @@ public class SettingsActivity extends Activity {
     private void buildContent() {
         column.addView(section(Text.APPEARANCE));
         column.addView(wrap(designPicker()));
+        column.addView(section(Local.of("Продвинутое оформление")));
+        column.addView(wrap(advancedAppearance()));
         LinearLayout icons = card();
         icons.addView(iconCarousel());
         icons.addView(line());
@@ -5816,6 +5818,64 @@ public class SettingsActivity extends Activity {
         box.addView(line());
         box.addView(actionRow("article", Text.UI_FILE_DOCS, null,
                 () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DOCS_STYLES)))));
+        return box;
+    }
+
+    /**
+     * Quick appearance presets. The existing design picker above continues to
+     * provide built-in styles plus .mtui import/export; these presets adjust the
+     * app accent through the existing AppearanceColors persistence mechanism.
+     */
+    private View advancedAppearance() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+        box.addView(quiet(Local.of("Выбери акцентный цвет для элементов интерфейса.")));
+
+        final int[] colours = {
+                0xFF638BFF, 0xFFB36BFF, 0xFFFF659A,
+                0xFF25B995, 0xFFFFB547, 0xFF26A6C8
+        };
+        final String[] names = {
+                "Ocean", "Galaxy", "Rose", "Emerald", "Sunset", "Aqua"
+        };
+        LinearLayout palette = new LinearLayout(this);
+        palette.setGravity(Gravity.CENTER_VERTICAL);
+        palette.setPadding(0, dp(12), 0, dp(8));
+        for (int i = 0; i < colours.length; i++) {
+            final int colour = colours[i];
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            GradientDrawable swatch = new GradientDrawable();
+            swatch.setShape(GradientDrawable.OVAL);
+            swatch.setColor(colour);
+            swatch.setStroke(dp(2), skin.text);
+            View dot = new View(this);
+            dot.setBackground(swatch);
+            LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(34), dp(34));
+            dotParams.setMargins(dp(5), dp(2), dp(5), dp(5));
+            tile.addView(dot, dotParams);
+            TextView caption = detail(names[i]);
+            caption.setGravity(Gravity.CENTER);
+            tile.addView(caption);
+            tile.setOnClickListener(v -> {
+                AppearanceColors.set(AppearanceColors.ACCENT, colour);
+                Toast.makeText(this, Local.of("Акцент применён"), Toast.LENGTH_SHORT).show();
+                rebuild();
+            });
+            Motion.touch(tile);
+            palette.addView(tile, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        box.addView(palette);
+        box.addView(line());
+        box.addView(actionRow("refresh", Local.of("Сбросить пользовательские цвета"), null, () -> {
+            AppearanceColors.reset();
+            Toast.makeText(this, Local.of("Цвета сброшены"), Toast.LENGTH_SHORT).show();
+            rebuild();
+        }));
+        box.addView(quiet(Local.of("Готовые стили, а также импорт и экспорт файлов .mtui находятся выше.")));
         return box;
     }
 
