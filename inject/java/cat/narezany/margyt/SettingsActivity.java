@@ -134,6 +134,7 @@ public class SettingsActivity extends Activity {
         if (shelves != null) return shelves;
         shelves = new Shelf[] {
             new Shelf(1, "style", "palette", Text.PAGE_STYLE, Text.PAGE_STYLE_NOTE, Text.APPEARANCE),
+            new Shelf(1, "advancedappearance", "palette", Text.ADVANCED_APPEARANCE, Text.PAGE_ADVANCED_APPEARANCE_NOTE, Text.ADVANCED_APPEARANCE),
             new Shelf(1, "md3", "view_compact", Text.MD3_TIKTOK, Text.PAGE_MD3_NOTE, Text.MD3_TIKTOK),
             new Shelf(1, "theme", "contrast", Text.THEME, Text.PAGE_THEME_NOTE, Text.THEME),
             new Shelf(1, "font", "text_fields", Text.FONT, Text.PAGE_FONT_NOTE, Text.FONT),
@@ -177,6 +178,9 @@ public class SettingsActivity extends Activity {
         java.util.List<Shelf> out = new java.util.ArrayList<>();
         for (Shelf one : shelves()) {
             if (one.group != group) continue;
+            // This page is opened by the button under Font, not as a second
+            // entry in the appearance shelf list.
+            if ("advancedappearance".equals(one.id)) continue;
             if (Version.LITE) { boolean any = false; for (String section : one.sections) any |= inLite(section); if (!any) continue; }
             out.add(one);
         }
@@ -767,7 +771,7 @@ public class SettingsActivity extends Activity {
     private void buildContent() {
         column.addView(section(Text.APPEARANCE));
         column.addView(wrap(designPicker()));
-        column.addView(section(Local.of("Продвинутое оформление")));
+        column.addView(section(Text.ADVANCED_APPEARANCE));
         column.addView(wrap(advancedAppearance()));
         LinearLayout icons = card();
         icons.addView(iconCarousel());
@@ -2995,6 +2999,8 @@ public class SettingsActivity extends Activity {
         centre(one, chosen);
         box.addView(actionRow("download", Text.FONT_PICK, Fonts.FILE.equals(font) ? Text.FONT_FILE : null, this::pickFont));
         box.addView(line());
+        box.addView(actionRow("palette", Text.ADVANCED_APPEARANCE,
+                Text.PAGE_ADVANCED_APPEARANCE_NOTE, this::openAdvancedAppearance));
 
         LinearLayout emojiHead = row();
         emojiHead.addView(icon("star"));
@@ -3020,6 +3026,18 @@ public class SettingsActivity extends Activity {
         box.addView(actionRow("download", Text.EMOJI_FILE, Fonts.EMOJI_FILE.equals(emoji) ? Text.EMOJI_FILE : null, this::pickEmoji));
         box.addView(quiet(Text.EMOJI_NOTE));
         return box;
+    }
+
+    private void openAdvancedAppearance() {
+        if (navigating) return;
+        navigating = true;
+        Motion.navigate(column, 1f, () -> {
+            settingsGroup = 1;
+            settingsPage = "advancedappearance";
+            page.scrollTo(0, 0);
+            navigate();
+            navigating = false;
+        });
     }
 
     /**

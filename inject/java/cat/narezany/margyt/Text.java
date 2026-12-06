@@ -102,6 +102,7 @@ final class Text {
             "Вхід через Google у Tiktokflow Lite не працює. Увійди за поштою або номером телефону.",
             "Signing in with Google does not work in Tiktokflow Lite. Use your e-mail or phone number.");
     static final String APPEARANCE = pick("Внешний вид", "Зовнішній вигляд", "Appearance");
+    static final String ADVANCED_APPEARANCE = pick("Продвинутое оформление", "Розширене оформлення", "Advanced appearance");
     static final String DESIGN = pick("Стиль интерфейса", "Стиль інтерфейсу", "Interface style");
     static final String DESIGN_NOTE = pick("Как выглядят меню и экраны TikTok", "Як виглядають меню й екрани TikTok", "How TikTok’s menus and screens look");
     static final String PROFILE_PREVIEW = pick("Так значок будет выглядеть у ника",
@@ -1425,6 +1426,7 @@ final class Text {
     static final String PAGE_MD3_NOTE = pick("Панель, лента, профиль, входящие и комментарии", "Панель, стрічка, профіль, вхідні й коментарі", "Tab bar, feed, profile, inbox and comments");
     static final String PAGE_THEME_NOTE = pick("Цвета фона и текста, цвета телефона и AMOLED", "Кольори фону й тексту, кольори телефона та AMOLED", "Background and text colours, the phone's palette and AMOLED");
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
+    static final String PAGE_ADVANCED_APPEARANCE_NOTE = pick("Настрой стиль и цвета интерфейса", "Налаштуй стиль і кольори інтерфейсу", "Choose the interface style and colours");
     static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
     static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с Tiktokflow", "Кольоровий нік, який бачать усі з Tiktokflow", "A coloured name everyone with Tiktokflow sees");
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
