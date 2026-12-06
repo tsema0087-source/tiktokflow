@@ -5046,9 +5046,6 @@ public class SettingsActivity extends Activity {
 
     /** Material 3: the top app bar (back, the page's name, search), filled in by title() and searchBox(). */
     private LinearLayout topBar;
-    /** The search field is behind the magnifier in the bar until it is tapped. */
-    private boolean searchOpen;
-
     private View title(String text) {
         final TextView view = new TextView(this);
         view.setText(text);
@@ -5091,41 +5088,10 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * Search is an explicit action rather than a TextWatcher rebuilding the
-     * entire settings tree for every keystroke. The keyboard stays stable,
-     * and the results are real shortcuts into matching setting groups.
+     * Keep the search field visible on the main menu. Results are built only
+     * after the person submits a query, so typing does not rebuild the settings tree.
      */
     private View searchBox() {
-        if (!Design.frosted() && topBar != null && topBar.getParent() == column) {
-            final boolean open = searchOpen || searchQuery.length() > 0;
-            ImageView button = new ImageView(this);
-            button.setImageDrawable(open ? SettingsGlyph.make("close", skin.text) : new Expressive.Magnifier(skin.text));
-            button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            button.setPadding(dp(12), dp(12), dp(12), dp(12));
-            GradientDrawable round = new GradientDrawable();
-            round.setShape(GradientDrawable.OVAL);
-            round.setColor(0xFFFFFFFF);
-            button.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf((skin.text & 0xFFFFFF) | 0x22000000), null, round));
-            button.setContentDescription(Text.SEARCH);
-            button.setOnClickListener(v -> {
-                if (open) { searchOpen = false; hideKeyboard(); runSearch(""); }
-                else { searchOpen = true; rebuild(); }
-            });
-            topBar.addView(button, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            if (!open) { View none = new View(this); none.setVisibility(View.GONE); return none; }
-            View box = searchField();
-            if (searchQuery.length() == 0) {
-                // opened by the magnifier: the keyboard comes with it
-                final EditText field = findEditText(box);
-                if (field != null) field.post(() -> {
-                    field.requestFocus();
-                    android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                    if (keys != null) keys.showSoftInput(field, 0);
-                });
-            }
-            return box;
-        }
         return searchField();
     }
 
@@ -5314,6 +5280,38 @@ public class SettingsActivity extends Activity {
         return words == null ? "" : words.toLowerCase(Locale.ROOT).replace('ё', 'е');
     }
 
+    /** Cross-language terms for the main settings pages; visible labels remain localized. */
+    private static String searchAliases(String pageId) {
+        if ("style".equals(pageId)) return "appearance style внешний вид оформление стиль зовнішній вигляд оформлення стиль";
+        if ("advancedappearance".equals(pageId)) return "advanced appearance продвинутое оформление розширене оформлення цвета colours colors цвет кольори колір palette палитра палітра";
+        if ("md3".equals(pageId)) return "material material 3 интерфейс інтерфейс navigation навигация навігація";
+        if ("theme".equals(pageId)) return "theme тема теми dark light тёмная темная светлая темна світла";
+        if ("font".equals(pageId)) return "font fonts шрифт шрифты шрифти emoji эмодзи емодзі";
+        if ("typing".equals(pageId)) return "typing набор текста набір тексту клавиатура keyboard";
+        if ("motionblur".equals(pageId)) return "motion blur размытие рух розмиття";
+        if ("badges".equals(pageId)) return "badge badges значок значки відзнаки";
+        if ("frames".equals(pageId)) return "frame frames рамка рамки рамка профілю";
+        if ("gradient".equals(pageId)) return "gradient градиент градієнт цвет цвета колір кольори";
+        if ("feed".equals(pageId)) return "feed лента стрічка реклама ads";
+        if ("video".equals(pageId)) return "video видео відео звук качество якість";
+        if ("region".equals(pageId)) return "region country страна країна регион регіон";
+        if ("downloads".equals(pageId)) return "downloads загрузки завантаження скачать зберегти save";
+        if ("backup".equals(pageId)) return "backup резервная копия резервна копія импорт экспорт import export";
+        if ("diagnostics".equals(pageId)) return "diagnostics диагностика діагностика ошибки помилки crash сбой";
+        return "";
+    }
+
+    private String aliasesForSection(String section) {
+        Shelf home = shelfOfSection(section);
+        String aliases = home == null ? "" : searchAliases(home.id);
+        if (Text.ACCENT.equals(section)) aliases += " accent акцент акцентний колір colour color цвет колір";
+        if (Text.BACKGROUND.equals(section)) aliases += " background фон тло";
+        if (Text.THEME.equals(section)) aliases += " theme тема теми";
+        if (Text.FONT.equals(section)) aliases += " font шрифт шрифти";
+        if (Text.ADVANCED_APPEARANCE.equals(section)) aliases += " advanced appearance продвинутое оформление розширене оформлення";
+        return aliases;
+    }
+
     /** Every word of the query is somewhere in it; a long word may differ in its ending. */
     private boolean matches(String haystack) {
         String hay = plain(haystack);
@@ -5333,7 +5331,7 @@ public class SettingsActivity extends Activity {
         // whole pages first, by their names and what they are for
         for (Shelf shelf : shelves()) {
             if (Version.LITE && shelf.sections.length > 0 && !inLite(shelf.sections[0])) continue;
-            if (!matches(shelf.title + " " + shelf.note)) continue;
+            if (!matches(shelf.title + " " + shelf.note + " " + searchAliases(shelf.id))) continue;
             final Shelf to = shelf;
             results.addView(actionRow(shelf.icon, shelf.title, groupName(shelf.group), () -> {
                 searchQuery = "";
@@ -5348,7 +5346,7 @@ public class SettingsActivity extends Activity {
         java.util.List<Found> named = new java.util.ArrayList<>(), mentioned = new java.util.ArrayList<>();
         for (Found one : index) {
             if (matches(one.title)) named.add(one);
-            else if (matches(one.title + " " + one.words + " " + one.section)) mentioned.add(one);
+            else if (matches(one.title + " " + one.words + " " + one.section + " " + aliasesForSection(one.section))) mentioned.add(one);
         }
         named.addAll(mentioned);
         for (int i = 0; i < named.size() && i < 40; i++) {
