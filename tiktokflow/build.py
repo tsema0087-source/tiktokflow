@@ -588,6 +588,8 @@ class Build:
         """
         asset_root = os.path.join(self.root, "assets")
         entries = emoji_asset_entries(asset_root)
+        entries.append(("assets/tiktokflow/brand_logo.png",
+                        os.path.join(asset_root, "brand_logo.png")))
         entries.append(("assets/tiktokflow/meow.ogg", os.path.join(asset_root, "meow.ogg")))
         entries.append(("assets/tiktokflow/licenses/liquid-glass-MIT.txt",
                         os.path.join(self.root, "third_party", "liquid-glass", "LICENSE")))

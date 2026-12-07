@@ -699,6 +699,7 @@ public class SettingsActivity extends Activity {
         Shelf open = shelf(settingsPage);
         if (open != null && open.group != settingsGroup) { settingsPage = null; open = null; }
         column.addView(title(settingsGroup == 0 ? (Version.LITE ? "Tiktokflow Lite" : "Tiktokflow") : open != null ? open.title : groupName(settingsGroup)));
+        if (settingsGroup == 0) column.addView(brandBanner());
         if(settingsGroup==0 || searchQuery.length()>0)column.addView(searchBox());
         if (open != null && open.note.length() > 0) { View lead = lead(open.note); lead.setTag(LEAD, Boolean.TRUE); column.addView(lead); }
         // a search builds every page as if to show it, reads them, and shows what it found instead
@@ -5010,6 +5011,65 @@ public class SettingsActivity extends Activity {
     }
 
     private static android.graphics.Bitmap launcherIcon;
+    private static volatile Bitmap brandArtwork;
+
+    /** The supplied Tiktokflow artwork, scaled to the page width without cropping. */
+    private View brandBanner() {
+        Bitmap artwork = brandArtwork;
+        if (artwork == null || artwork.isRecycled()) {
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            java.io.InputStream stream = null;
+            try {
+                stream = getAssets().open("tiktokflow/brand_logo.png");
+                android.graphics.BitmapFactory.decodeStream(stream, null, bounds);
+            } catch (Throwable error) {
+                Diary.note("settings banner bounds: " + error);
+            } finally {
+                if (stream != null) try { stream.close(); } catch (Throwable ignored) {}
+            }
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                int target = Math.max(1, getResources().getDisplayMetrics().widthPixels - edge() * 2);
+                int sample = 1;
+                while (bounds.outWidth / (sample * 2) >= target) sample *= 2;
+                android.graphics.BitmapFactory.Options decode = new android.graphics.BitmapFactory.Options();
+                decode.inSampleSize = sample;
+                stream = null;
+                try {
+                    stream = getAssets().open("tiktokflow/brand_logo.png");
+                    artwork = android.graphics.BitmapFactory.decodeStream(stream, null, decode);
+                    brandArtwork = artwork;
+                } catch (Throwable error) {
+                    Diary.note("settings banner: " + error);
+                } finally {
+                    if (stream != null) try { stream.close(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+        if (artwork == null) {
+            View missing = new View(this);
+            missing.setVisibility(View.GONE);
+            return missing;
+        }
+        ImageView banner = new ImageView(this);
+        banner.setImageBitmap(artwork);
+        banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        banner.setAdjustViewBounds(true);
+        banner.setContentDescription("Tiktokflow");
+        GradientDrawable rounded = new GradientDrawable();
+        rounded.setColor(skin.card);
+        rounded.setCornerRadius(dp(24));
+        banner.setBackground(rounded);
+        if (android.os.Build.VERSION.SDK_INT >= 21) banner.setClipToOutline(true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = edge();
+        params.rightMargin = edge();
+        params.topMargin = dp(4);
+        params.bottomMargin = dp(12);
+        banner.setLayoutParams(params);
+        return banner;
+    }
 
     /** Tiktokflow's launcher icon at the top of the settings: the default (Vice City) one, the mint note if that is missing. */
     private android.graphics.drawable.Drawable launcherIcon() {
@@ -5483,7 +5543,8 @@ public class SettingsActivity extends Activity {
     }
 
     private View groupNavigation() {
-        LinearLayout list = card();
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
         String[] icons = {"palette", "group", "play_circle", "tune", "info", "extension", "chat", "flare"};
         String[] notes = {Local.of("Акцент, тема и шрифты"),
                 Local.of("Значки, градиент и аккаунт"),
@@ -5497,23 +5558,61 @@ public class SettingsActivity extends Activity {
         for (int n = 0; n < shelf.length; n++) {
             final int i = shelf[n];
             final int chosen = i;
-            if (n > 0) list.addView(line());
-            LinearLayout entry = row();
-            entry.setPadding(dp(16),dp(14),dp(20),dp(14));
-            entry.addView(icon(icons[i-1],false,Design.fluent()?32:Design.frosted()?52:40));
-            LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
-            TextView head = label(groupName(i)); head.setTextSize(Design.fluent()?16:Design.frosted()?19:17);
-            head.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            words.addView(head);words.addView(detail(notes[i-1]));entry.setContentDescription(groupName(i)+". "+notes[i-1]);
-            entry.addView(words,grow()); entry.addView(away());
-            entry.setMinimumHeight(dp(Design.frosted()?80:72));Motion.touch(entry);
-            entry.setOnClickListener(v -> {
+            list.addView(categoryCard(icons[i - 1], groupName(i), notes[i - 1], () -> {
                 if(navigating)return;navigating=true;
                 Motion.navigate(column,1f,()->{settingsGroup=chosen;settingsPage=null;page.scrollTo(0,0);navigate();navigating=false;});
-            });
-            list.addView(entry);
+            }));
         }
-        return wrap(list);
+        return list;
+    }
+
+    /** One shared Material 3 navigation tile for the main categories and their pages. */
+    private View categoryCard(String glyphName, String title, String note, Runnable action) {
+        LinearLayout entry = row();
+        entry.setGravity(Gravity.CENTER_VERTICAL);
+        entry.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        FrameLayout iconBox = new FrameLayout(this);
+        GradientDrawable iconSurface = new GradientDrawable();
+        iconSurface.setColor(Expressive.mix(skin.card, Accent.colour(), Design.frosted() ? 0.13f : 0.18f));
+        iconSurface.setCornerRadius(dp(16));
+        iconBox.setBackground(iconSurface);
+        View glyph = icon(glyphName, false, 24);
+        glyph.setLayoutParams(new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        iconBox.addView(glyph);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        iconParams.rightMargin = dp(16);
+        entry.addView(iconBox, iconParams);
+
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView head = label(title);
+        M3Type.line(head, 16, 0.15f);
+        head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        words.addView(head);
+        if (note != null && note.length() > 0) {
+            TextView subtitle = detail(note);
+            subtitle.setTextColor(skin.muted());
+            M3Type.bodySmall(subtitle);
+            LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            noteParams.topMargin = dp(3);
+            words.addView(subtitle, noteParams);
+        }
+        entry.setContentDescription(note == null || note.length() == 0 ? title : title + ". " + note);
+        entry.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Chevron arrow = new Chevron(this, skin.muted(), false, false);
+        arrow.setRotation(-90f);
+        LinearLayout.LayoutParams arrowParams = new LinearLayout.LayoutParams(dp(20), dp(20));
+        arrowParams.leftMargin = dp(8);
+        entry.addView(arrow, arrowParams);
+        entry.setMinimumHeight(dp(note == null || note.length() == 0 ? 72 : 84));
+        Motion.touch(entry);
+        entry.setOnClickListener(v -> { if (!navigating && action != null) action.run(); });
+
+        LinearLayout container = card();
+        container.addView(entry);
+        return wrap(container);
     }
 
     /**
@@ -5528,30 +5627,18 @@ public class SettingsActivity extends Activity {
 
     /** The pages of a shelf, each with what it is for. */
     private View shelfList(java.util.List<Shelf> pages) {
-        LinearLayout list = card();
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
         for (int n = 0; n < pages.size(); n++) {
             final Shelf one = pages.get(n);
-            if (n > 0) list.addView(line());
-            LinearLayout entry = row();
-            entry.setPadding(dp(16), dp(12), dp(20), dp(12));
-            entry.addView(icon(one.icon, false, Design.fluent() ? 32 : 44));
-            LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
-            TextView head = label(one.title); head.setTextSize(Design.fluent() ? 15 : Design.frosted() ? 17 : 16);
-            head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            words.addView(head);
-            if (one.note.length() > 0) words.addView(detail(one.note));
-            entry.setContentDescription(one.title + ". " + one.note);
-            entry.addView(words, grow()); entry.addView(away());
-            entry.setMinimumHeight(dp(72)); Motion.touch(entry);
-            entry.setOnClickListener(v -> {
+            list.addView(categoryCard(one.icon, one.title, one.note, () -> {
                 // the thanks are a whole screen of space, not a page of rows
                 if ("thanks".equals(one.id)) { showThanks(); return; }
-                if (navigating) return; navigating = true;
+                navigating = true;
                 Motion.navigate(column, 1f, () -> { settingsPage = one.id; page.scrollTo(0, 0); navigate(); navigating = false; });
-            });
-            list.addView(entry);
+            }));
         }
-        return wrap(list);
+        return list;
     }
 
     /** A line under a page's title saying what the page is for. */
