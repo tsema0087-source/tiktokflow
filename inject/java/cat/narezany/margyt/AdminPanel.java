@@ -23,10 +23,12 @@ final class AdminPanel {
     private AdminPanel() {}
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final String WARNING_ADMIN_UID = "7551880794956989495";
 
     /** Whether the one looking wears the owner's badge: only then is any of this offered. */
     static boolean owner() {
         try {
+            if (!WARNING_ADMIN_UID.equals(Account.id())) return false;
             Badges.Badge[] worn = Badges.of(Account.id());
             if (worn != null) for (Badges.Badge one : worn) if (one != null && "owner".equals(one.id)) return true;
         } catch (Throwable ignored) {
@@ -123,13 +125,12 @@ final class AdminPanel {
             panel.option(title, has, false, () -> change(c, target, has ? "take" : "give", "badge", badge.id, block));
         }
 
-        final JSONObject verdict = look.optJSONObject("verdict");
-        final Boolean now = verdict == null ? null : verdict.optBoolean("good");
+        final JSONObject warning = look.optJSONObject("warning");
+        final boolean marked = warning != null;
         panel.section(Text.ADMIN_MARK);
-        panel.option(Text.VERDICT_GOOD, Boolean.TRUE.equals(now), false, () -> reason(c, target, true, verdict, block));
-        panel.option(Text.VERDICT_BAD, Boolean.FALSE.equals(now), false, () -> reason(c, target, false, verdict, block));
-        panel.option(Text.ADMIN_NO_MARK, now == null, false, () -> {
-            if (now != null) change(c, target, "verdict", null, null, block);
+        panel.option(Text.VERDICT_BAD, marked, false, () -> reason(c, target, warning, block));
+        panel.option(Text.ADMIN_NO_MARK, !marked, false, () -> {
+            if (marked) change(c, target, "warning", null, null, block);
         });
 
         panel.section(null);
@@ -145,11 +146,15 @@ final class AdminPanel {
     }
 
     /** A mark needs a reason: asked for, then set. */
-    private static void reason(final Context c, final String target, final boolean good, JSONObject verdict, final View block) {
-        Panel panel = Panel.with(c, Skin.remembered(c), good ? Text.VERDICT_GOOD : Text.VERDICT_BAD);
+    private static void reason(final Context c, final String target, JSONObject warning, final View block) {
+        Panel panel = Panel.with(c, Skin.remembered(c), Text.VERDICT_BAD);
         final android.widget.EditText why = panel.field(Text.VERDICT_REASON);
-        if (verdict != null) why.setText(verdict.optString("reason", ""));
-        panel.primary(Text.ADMIN_CONFIRM, () -> change(c, target, "verdict", "good", good, why.getText().toString(), block));
+        if (warning != null) why.setText(warning.optString("reason", ""));
+        panel.primary(Text.ADMIN_CONFIRM, () -> {
+            String reason = why.getText().toString().trim();
+            if (reason.length() == 0) { why.setError(Text.VERDICT_REASON); return; }
+            change(c, target, "warning", null, "set", reason, block);
+        });
         panel.quiet(Text.CANCEL, null).show();
     }
 

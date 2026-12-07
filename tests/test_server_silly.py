@@ -50,6 +50,29 @@ class SillyServerTests(unittest.TestCase):
         # and the public list of badges still builds with it in
         self.assertIn(dep.BADGE, str(badges.public()))
 
+    def test_old_profile_marks_are_removed_and_new_warnings_are_global(self):
+        db = badges.connect()
+        db.execute("CREATE TABLE verdict (uid TEXT PRIMARY KEY, good INTEGER, reason TEXT, at INTEGER)")
+        db.execute("INSERT INTO verdict VALUES ('6812345678901234567', 0, 'old mark', 1)")
+        db.commit()
+        db.close()
+
+        badges.prepare()
+        db = badges.connect()
+        self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='verdict'").fetchone())
+        db.execute("INSERT INTO profile_warning (uid, reason, at) VALUES (?, ?, ?)",
+                   ("6812345678901234567", "review reason", 2))
+        db.commit()
+        db.close()
+
+        # Separate public fetches stand in for two different mod installations.
+        reader_one = badges.public()
+        reader_two = badges.public()
+        expected = {"6812345678901234567": {"reason": "review reason"}}
+        self.assertEqual(reader_one["warnings"], expected)
+        self.assertEqual(reader_two["warnings"], expected)
+        self.assertNotIn("verdicts", reader_one)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -422,13 +422,13 @@ public static final String KEY = "badges_on";
             }
 
             Map<String, Verdict> said = new HashMap<String, Verdict>();
-            JSONObject marks = root.optJSONObject("verdicts");
+            JSONObject marks = root.optJSONObject("warnings");
             if (marks != null) {
                 java.util.Iterator<String> keys = marks.keys();
                 while (keys.hasNext()) {
                     String uid = keys.next();
                     JSONObject one = marks.optJSONObject(uid);
-                    if (one != null) said.put(uid, new Verdict(one.optBoolean("good", true), one.optString("reason", "")));
+                    if (one != null) said.put(uid, new Verdict(false, one.optString("reason", "")));
                 }
             }
 

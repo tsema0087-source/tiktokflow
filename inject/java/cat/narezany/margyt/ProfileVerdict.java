@@ -91,7 +91,7 @@ final class ProfileVerdict {
             Frames.profile(block, uid, ink());
             View plate = find(block);
             if (plate != null) recolour(plate);
-            boolean marking = uid != null && AdminPanel.owner() && !uid.equals(Account.id());
+            boolean marking = uid != null && AdminPanel.owner();
             if (verdict == null && !marking) {
                 if (plate != null) drop(block, plate);
                 return;
@@ -104,6 +104,12 @@ final class ProfileVerdict {
             if (marking) {
                 final String target = uid;
                 plate.setOnClickListener(v -> AdminPanel.open(v.getContext(), target, block));
+            } else if (verdict != null) {
+                final String reason = verdict.reason == null ? "" : verdict.reason.trim();
+                plate.setOnClickListener(v -> Panel.with(v.getContext(), Skin.remembered(v.getContext()),
+                                Text.VERDICT_BAD)
+                        .text(reason.length() == 0 ? Text.verdictWhy(false, "") : reason)
+                        .primary(Text.CLOSE, null).show());
             }
             LinearLayout.LayoutParams where = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -221,7 +227,7 @@ final class ProfileVerdict {
     }
 
     private static View make(Context c, Badges.Verdict verdict) {
-        int tone = verdict.good ? 0xFF2EAD5B : 0xFFE5484D;
+        int tone = 0xFFE5484D;
         LinearLayout plate = new LinearLayout(c);
         plate.setOrientation(LinearLayout.VERTICAL);
         plate.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 11));
@@ -232,24 +238,14 @@ final class ProfileVerdict {
         plate.setBackground(back);
 
         TextView title = new TextView(c);
-        title.setText(verdict.good ? Text.VERDICT_GOOD : Text.VERDICT_BAD);
+        title.setText(Text.VERDICT_BAD);
         title.setTextColor(ink());
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         plate.addView(title);
 
-        TextView body = new TextView(c);
-        String reason = verdict.reason == null ? "" : verdict.reason.trim();
-        body.setText(Text.verdictWhy(verdict.good, reason));
-        body.setTextColor(ink());
-        body.setAlpha(0.8f);
-        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        body.setLineSpacing(0, 1.1f);
-        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        under.topMargin = dp(c, 3);
-        plate.addView(body, under);
-        plate.setContentDescription(title.getText() + ". " + body.getText());
+        plate.setContentDescription(title.getText() + ". " + Text.VERDICT_REASON);
+        plate.setClickable(true);
         Fonts.applyTree(plate);
         return plate;
     }

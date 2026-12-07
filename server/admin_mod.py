@@ -37,9 +37,19 @@ CODE_EVERY = 60
 #: filled in by badges.py: connect, vouched, sane, telegram, owner_tg
 use = {}
 
+# Stable TikTok UID of the account named @jeffryepstein900 in the project
+# credits and the owner badge. Authorization still requires TikTok bio proof,
+# the owner's badge, and an individually approved device key.
+WARNING_ADMIN_UID = "7551880794956989495"
+
 
 def prepare(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS profile_warning (
+            uid    TEXT PRIMARY KEY,
+            reason TEXT NOT NULL DEFAULT '',
+            at     INTEGER NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS admin_device (
             id        TEXT PRIMARY KEY,
             uid       TEXT NOT NULL,
@@ -74,7 +84,8 @@ def _tell(text):
 
 
 def _owner(db, uid):
-    return db.execute("SELECT 1 FROM held WHERE uid = ? AND badge = 'owner'", (uid,)).fetchone() is not None
+    return (uid == WARNING_ADMIN_UID and
+            db.execute("SELECT 1 FROM held WHERE uid = ? AND badge = 'owner'", (uid,)).fetchone() is not None)
 
 
 def _escape(text):
@@ -176,7 +187,7 @@ def act(body):
         if not row[3]:
             return 403, {"error": "device"}
         target = str(said.get("target", ""))
-        if op in ("look", "give", "take", "verdict", "gradient") and not use["sane"](target):
+        if op in ("look", "give", "take", "warning", "gradient") and not use["sane"](target):
             return 400, {"error": "target"}
         device_name = row[7]
         if op == "look":
@@ -194,16 +205,17 @@ def act(body):
             _tell("Админка (%s): %s значок <b>%s</b> → <code>%s</code>"
                   % (_escape(device_name), "выдан" if op == "give" else "снят", _escape(badge), target))
             return 200, _look(db, target)
-        if op == "verdict":
-            good = said.get("good")
-            if good is None:
-                db.execute("DELETE FROM verdict WHERE uid = ?", (target,))
+        if op == "warning":
+            reason = said.get("reason")
+            if reason is None:
+                db.execute("DELETE FROM profile_warning WHERE uid = ?", (target,))
             else:
-                reason = " ".join(str(said.get("reason") or "").split())[:300]
-                db.execute("INSERT INTO verdict (uid, good, reason, at) VALUES (?, ?, ?, ?)"
-                           " ON CONFLICT(uid) DO UPDATE SET good=excluded.good,"
-                           " reason=excluded.reason, at=excluded.at",
-                           (target, 1 if good else 0, reason, int(time.time())))
+                reason = " ".join(str(reason).split())[:300]
+                if not reason:
+                    return 400, {"error": "reason"}
+                db.execute("INSERT INTO profile_warning (uid, reason, at) VALUES (?, ?, ?)"
+                           " ON CONFLICT(uid) DO UPDATE SET reason=excluded.reason, at=excluded.at",
+                           (target, reason, int(time.time())))
             db.commit()
             return 200, _look(db, target)
         if op == "gradient":
@@ -245,13 +257,13 @@ def _confirm(db, row, code):
 def _look(db, target):
     held = [{"id": r[0], "shown": bool(r[1])} for r in
             db.execute("SELECT badge, shown FROM held WHERE uid = ? ORDER BY place, given_at", (target,))]
-    verdict = db.execute("SELECT good, reason FROM verdict WHERE uid = ?", (target,)).fetchone()
+    warning = db.execute("SELECT reason FROM profile_warning WHERE uid = ?", (target,)).fetchone()
     gradient = db.execute("SELECT colours FROM gradient WHERE uid = ?", (target,)).fetchone()
     owner = db.execute("SELECT proved, name FROM owner WHERE uid = ?", (target,)).fetchone()
     return {
         "uid": target,
         "badges": held,
-        "verdict": None if not verdict else {"good": bool(verdict[0]), "reason": verdict[1]},
+        "warning": None if not warning else {"reason": warning[0]},
         "gradient": bool(gradient),
         "proved": bool(owner and owner[0]),
         "name": owner[1] if owner else "",

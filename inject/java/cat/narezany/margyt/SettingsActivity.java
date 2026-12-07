@@ -3469,7 +3469,6 @@ public class SettingsActivity extends Activity {
             name.setMaxLines(2);
             name.setTag("name");
             name.setPadding(0, dp(6), 0, 0);
-            // a width of its own: wrapped to the word, letter spacing cut the last letter off
             chip.addView(name, new LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT));
             chips.add(chip);
             if (shape.equals(AvatarShape.chosen())) chosen = chip;

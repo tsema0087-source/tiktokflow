@@ -199,9 +199,8 @@ def prepare():
             ip      TEXT PRIMARY KEY,
             written INTEGER NOT NULL DEFAULT 0
         );
-        CREATE TABLE IF NOT EXISTS verdict (
+        CREATE TABLE IF NOT EXISTS profile_warning (
             uid    TEXT PRIMARY KEY,
-            good   INTEGER NOT NULL,
             reason TEXT NOT NULL DEFAULT '',
             at     INTEGER NOT NULL DEFAULT 0
         );
@@ -272,6 +271,10 @@ def prepare():
     dep.prepare(db)
     margychat.prepare(db)
     admin_mod.prepare(db)
+    # Old Margyt profile verdicts are deliberately discarded. The Tiktokflow
+    # warning system has its own table and never imports those records.
+    db.execute("DROP TABLE IF EXISTS verdict")
+    db.commit()
     db.commit()
     db.close()
     take_in_admin()
@@ -490,9 +493,9 @@ def public():
     gradients = {uid: colours.split(",") for uid, colours
                  in db.execute("SELECT uid, colours FROM gradient")
                  if uid in paid and colours}
-    # what the administration says about an account, shown on its profile
-    verdicts = {uid: {"good": bool(good), "reason": reason}
-                for uid, good, reason in db.execute("SELECT uid, good, reason FROM verdict")}
+    # Profile warnings are global server data, fetched by every installation.
+    warnings = {uid: {"reason": reason}
+                for uid, reason in db.execute("SELECT uid, reason FROM profile_warning")}
     frames = [{"id": row[0], "image": stamped(row[1]), "scale": row[2], "dy": row[3], "title": row[4],
                "title_ru": row[5], "title_uk": row[6], "text": row[7], "text_ru": row[8], "text_uk": row[9],
                "shapes": frame_shapes(row[1])}
@@ -507,7 +510,7 @@ def public():
     db.close()
 
     out = [badges[key] for key in sorted(badges)]
-    return {"badges": out, "gradients": gradients, "verdicts": verdicts,
+    return {"badges": out, "gradients": gradients, "warnings": warnings,
             "frames": frames, "worn": worn,
             "free_until": FREE_UNTIL, "now": int(time.time())}
 
@@ -1364,12 +1367,9 @@ class Handler(BaseHTTPRequestHandler):
                        for r in db.execute(
                            "SELECT uid, colours, changed FROM gradient"
                            " ORDER BY changed DESC")]
-            verdicts = [{"uid": r[0], "good": bool(r[1]), "reason": r[2], "at": r[3]}
-                        for r in db.execute("SELECT uid, good, reason, at FROM verdict"
-                                            " ORDER BY at DESC")]
             db.close()
             self.html(panel.main_page(badges, plugins()["plugins"], colours,
-                                      query.get("said", [""])[0], crashes(), verdicts, frames_for_panel()))
+                                      query.get("said", [""])[0], crashes(), frames_for_panel()))
             return
 
         if path == "/admin/badge":
@@ -1576,32 +1576,8 @@ class Handler(BaseHTTPRequestHandler):
             self.go("/admin?said=градиент снят")
             return
 
-        if path == "/admin/verdict/set":
-            said = self.form()
-            uids = [uid for uid in (said.get("uids") or "").replace(",", " ").split() if sane(uid)]
-            reason = " ".join((said.get("reason") or "").split())[:300]
-            if not uids:
-                self.go("/admin?said=айди: только цифры")
-                return
-            good = 1 if said.get("good") == "1" else 0
-            db = connect()
-            now = int(time.time())
-            for uid in uids:
-                db.execute("INSERT INTO verdict (uid, good, reason, at) VALUES (?, ?, ?, ?)"
-                           " ON CONFLICT(uid) DO UPDATE SET good=excluded.good,"
-                           " reason=excluded.reason, at=excluded.at", (uid, good, reason, now))
-            db.commit()
-            db.close()
-            self.go("/admin?said=%s: %d" % ("рекомендуемые" if good else "не рекомендуемые", len(uids)))
-            return
-
-        if path == "/admin/verdict/drop":
-            said = self.form()
-            db = connect()
-            db.execute("DELETE FROM verdict WHERE uid = ?", (said.get("uid", ""),))
-            db.commit()
-            db.close()
-            self.go("/admin?said=пометка снята")
+        if path in ("/admin/verdict/set", "/admin/verdict/drop"):
+            self.answer(410, {"error": "legacy profile marks are disabled"})
             return
 
         if path == "/admin/plugin/drop":

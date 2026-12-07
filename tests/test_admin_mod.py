@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 
 import admin_mod  # noqa: E402
 
-OWNER, STRANGER, TARGET = "111", "222", "7551880794956989495"
+OWNER, STRANGER, TARGET = admin_mod.WARNING_ADMIN_UID, "222", "6812345678901234567"
 
 
 class Phone:
@@ -54,7 +54,7 @@ class AdminModTests(unittest.TestCase):
             CREATE TABLE badge (id TEXT PRIMARY KEY);
             CREATE TABLE held (uid TEXT, badge TEXT, shown INTEGER DEFAULT 1, place INTEGER DEFAULT 0,
                 given_at INTEGER DEFAULT 0, PRIMARY KEY (uid, badge));
-            CREATE TABLE verdict (uid TEXT PRIMARY KEY, good INTEGER, reason TEXT, at INTEGER);
+            CREATE TABLE profile_warning (uid TEXT PRIMARY KEY, reason TEXT, at INTEGER);
             CREATE TABLE gradient (uid TEXT PRIMARY KEY, colours TEXT, changed INTEGER);
             CREATE TABLE owner (uid TEXT PRIMARY KEY, token TEXT, proved INTEGER, name TEXT);
             INSERT INTO badge VALUES ('owner'), ('friend');
@@ -148,11 +148,20 @@ class AdminModTests(unittest.TestCase):
         stolen.id = phone.id
         self.assertEqual(stolen.act("give", target=TARGET, badge="friend"), (403, {"error": "signature"}))
 
-    def test_marks_gradients_and_devices(self):
+    def test_warnings_sync_to_independent_readers_and_devices(self):
         phone = self.approved()
-        code, out = phone.act("verdict", target=TARGET, good=False, reason="  spam  ")
-        self.assertEqual(out["verdict"], {"good": False, "reason": "spam"})
-        self.assertIsNone(phone.act("verdict", target=TARGET, good=None)[1]["verdict"])
+        code, out = phone.act("warning", target=TARGET, reason="  safety concern  ")
+        self.assertEqual(out["warning"], {"reason": "safety concern"})
+        # Two separate readers see the same server-backed record.
+        first = sqlite3.connect(self.path)
+        second = sqlite3.connect(self.path)
+        try:
+            self.assertEqual(admin_mod._look(first, TARGET)["warning"], {"reason": "safety concern"})
+            self.assertEqual(admin_mod._look(second, TARGET)["warning"], {"reason": "safety concern"})
+        finally:
+            first.close()
+            second.close()
+        self.assertIsNone(phone.act("warning", target=TARGET)[1]["warning"])
         other = Phone()
         other.register()
         _, listed = phone.act("devices")
@@ -161,6 +170,14 @@ class AdminModTests(unittest.TestCase):
         self.assertEqual(len(phone.act("devices")[1]["devices"]), 1)
         self.assertEqual(phone.act("give", target=TARGET, badge="nope"), (400, {"error": "badge"}))
         self.assertEqual(phone.act("give", target="x y", badge="friend"), (400, {"error": "target"}))
+
+    def test_only_the_fixed_tiktok_uid_can_register_as_admin_even_with_an_owner_badge(self):
+        db = sqlite3.connect(self.path)
+        db.execute("INSERT INTO held (uid, badge) VALUES (?, 'owner')", (STRANGER,))
+        db.commit()
+        db.close()
+        self.assertEqual(Phone(uid=STRANGER, token="other").register(),
+                         (403, {"error": "owner only"}))
 
 
 if __name__ == "__main__":
