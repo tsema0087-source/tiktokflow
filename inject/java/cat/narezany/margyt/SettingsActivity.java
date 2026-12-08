@@ -1944,6 +1944,7 @@ public class SettingsActivity extends Activity {
         final View sample = new View(this);
         GradientDrawable swatch = new GradientDrawable();
         swatch.setShape(GradientDrawable.OVAL);
+        swatch.setColor(gradientColours.get(slot));
         sample.setBackground(swatch);
         LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(dp(42), dp(42));
         swatchParams.gravity = Gravity.CENTER_HORIZONTAL;
@@ -1957,11 +1958,10 @@ public class SettingsActivity extends Activity {
         content.addView(hex, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         picker.onColourChanged(colour -> {
-            swatch.setBackgroundTintList(android.content.res.ColorStateList.valueOf(colour));
+            swatch.setColor(colour);
             String code = String.format(Locale.ROOT, "#%06X", colour & 0xFFFFFF);
             if (!hex.hasFocus() && !code.equals(hex.getText().toString())) hex.setText(code);
         });
-        swatch.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gradientColours.get(slot)));
         hex.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
