@@ -66,9 +66,21 @@ final class RepostPurge {
             Toast.makeText(activity, Local.of("Не удалось определить аккаунт"), Toast.LENGTH_LONG).show();
             return;
         }
+        Popup.ask(activity,
+                Local.of("Удалить все репосты"),
+                Local.of("Ты действительно хочешь удалить все свои репосты? Это действие может быть необратимым"),
+                Local.of("Удалить все"), new Runnable() {
+                    @Override public void run() { countAndRemove(activity, uid); }
+                },
+                Local.of("Отмена"), null,
+                null, null);
+    }
+
+    /** Read the signed-in account's own repost list only after the person confirms. */
+    private static void countAndRemove(final Activity activity, final String uid) {
+        if (counting || running || activity.isFinishing()) return;
         counting = true;
         cancelled = false;
-        // the same page as the taking back: a count that takes a while should be seen to be going
         final Waiting waiting = screen(activity, Local.of("Считаем ваши репосты..."));
         waiting.dialog.show();
         new Thread(new Runnable() {
@@ -76,9 +88,10 @@ final class RepostPurge {
                 List<Entry> found = null;
                 String failure = null;
                 try {
+                    if (!uid.equals(Account.id())) throw new IllegalStateException("TikTok account changed");
                     found = list(uid, activity, waiting);
                 } catch (Throwable error) {
-                    failure = String.valueOf(error);
+                    failure = errorMessage(error);
                     Diary.note("repost purge: list failed, " + error);
                 }
                 final List<Entry> entries = found;
@@ -92,29 +105,22 @@ final class RepostPurge {
                         }
                         if (activity.isFinishing() || cancelled) return;
                         if (failed != null) {
-                            Popup.show(activity, Local.of("Репосты"), Local.of("Не удалось получить список репостов. Откройте TikTok, зайдите в свой профиль и попробуйте ещё раз."));
+                            if (unsupported(failed)) {
+                                Popup.show(activity, Local.of("Репосты"), failed);
+                            } else {
+                                Popup.ask(activity, Local.of("Репосты"), failed,
+                                        Local.of("Повторить"), () -> countAndRemove(activity, uid),
+                                        Local.of("Отмена"), null, null, null);
+                            }
                         } else if (entries.isEmpty()) {
                             Popup.show(activity, Local.of("Репосты"), Local.of("У вас нет репостов"));
                         } else {
-                            confirm(activity, entries);
+                            remove(activity, uid, entries);
                         }
                     }
                 });
             }
         }, "tiktokflow-repost-count").start();
-    }
-
-    private static void confirm(final Activity activity, final List<Entry> entries) {
-        Popup.ask(activity,
-                Local.of("Вы точно согласны на удаление всех репостов?"),
-                Local.of("У вас сейчас репостов: ") + entries.size(),
-                Local.of("Да"), new Runnable() {
-                    @Override public void run() {
-                        remove(activity, entries);
-                    }
-                },
-                Local.of("Нет"), null,
-                null, null);
     }
 
     // ------------------------------------------------------------ TikTok's calls
@@ -145,22 +151,22 @@ final class RepostPurge {
 
         long offset = 0;
         int pages = 0, barren = 0;
+        boolean more = false;
         while (pages < PAGES && !cancelled && !activity.isFinishing()) {
             Page page = page(service, fetch, first, uid, offset);
-            if (page.failure != null) {
-                // a first page that fails is a failure; a later one ends the count with what is sure
-                if (pages == 0) throw page.failure;
-                Diary.note("repost purge: page " + pages + " failed, " + page.failure);
-                break;
-            }
+            if (page.failure != null) throw page.failure;
             pages++;
             int before = out.size();
             take(out, page);
             offset += PAGE;
             barren = out.size() == before ? barren + 1 : 0;
             shown(activity, waiting, out.size());
-            if (!page.more || barren >= 6) break;
+            more = page.more;
+            if (!more) break;
+            if (barren >= 6) throw new IllegalStateException("TikTok kept returning empty repost pages");
         }
+        if (pages >= PAGES && more && !cancelled && !activity.isFinishing())
+            throw new IllegalStateException("Repost list is larger than the safe paging limit");
         Diary.note("repost purge: " + out.size() + " reposts found in " + pages + " pages");
         return new ArrayList<Entry>(out.values());
     }
@@ -169,19 +175,24 @@ final class RepostPurge {
         Page page = new Page();
         try {
             Object answer = call(first, call(fetch, service, uid, offset, PAGE, null));
-            page.posts = answer == null ? null : (List<?>) NativeRead.field(answer, "repostList");
-            page.more = answer != null && Boolean.TRUE.equals(NativeRead.field(answer, "hasMore"));
+            if (answer == null) throw new IllegalStateException("TikTok returned no repost page");
+            requireSuccess(answer);
+            Object posts = NativeRead.field(answer, "repostList");
+            if (!(posts instanceof List)) throw new IllegalStateException("TikTok repost list is unavailable");
+            page.posts = (List<?>) posts;
+            Object hasMore = NativeRead.field(answer, "hasMore");
+            if (!(hasMore instanceof Boolean)) throw new IllegalStateException("TikTok page status is unavailable");
+            page.more = ((Boolean) hasMore).booleanValue();
         } catch (Throwable error) {
             page.failure = error;
         }
         return page;
     }
 
-    private static void take(Map<String, Entry> out, Page page) {
-        if (page.posts == null) return;
+    private static void take(Map<String, Entry> out, Page page) throws Throwable {
         for (Object post : page.posts) {
             Entry entry = entry(post);
-            if (entry == null) continue;
+            if (entry == null) throw new IllegalStateException("Repost is missing its TikTok identifiers");
             String key = entry.item + "/" + entry.repost;
             if (out.containsKey(key)) continue;
             out.put(key, entry);
@@ -201,25 +212,54 @@ final class RepostPurge {
         });
     }
 
+    private static void showProgress(Activity activity, final Waiting waiting,
+                                     final int removed, final int total, final boolean retrying) {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (cancelled) return;
+                String text = Local.of("Удаляем ваши репосты...") + "\n"
+                        + Local.of("Удалено репостов: ") + removed + " / " + total;
+                if (retrying) text += "\n" + Local.of("Повторяем неудачный запрос...");
+                waiting.words.setText(text);
+            }
+        });
+    }
+
     private static Entry entry(Object post) {
-        String item = NativeRead.aid(post);
         Object info = NativeRead.get(post, "getUpvoteInfo");
+        if (info == null) return null;
         Entry entry = new Entry();
-        entry.item = item;
-        if (info != null) {
-            String own = NativeRead.string(NativeRead.field(info, "itemId"));
-            if (own.length() > 0) entry.item = own;
-            entry.repost = NativeRead.string(NativeRead.field(info, "upvoteId"));
-            Object carrier = NativeRead.field(info, "carrierType");
-            if (carrier instanceof Number) entry.carrier = ((Number) carrier).intValue();
-        }
-        return entry.item.length() == 0 ? null : entry;
+        entry.item = NativeRead.string(NativeRead.field(info, "itemId"));
+        entry.repost = NativeRead.string(NativeRead.field(info, "upvoteId"));
+        Object carrier = NativeRead.field(info, "carrierType");
+        if (carrier instanceof Number) entry.carrier = ((Number) carrier).intValue();
+        return entry.item.length() == 0 || entry.repost.length() == 0 || !(carrier instanceof Number)
+                ? null : entry;
     }
 
     /** TikTok's call to take one repost back; it returns once the server has answered. */
     private static void take(Entry entry, Object operator, Method delete, Method wait) throws Throwable {
         Object response = call(wait, call(delete, operator, entry.carrier, entry.item, entry.repost));
+        requireSuccess(response);
         Diary.note("repost purge: " + entry.item + " -> " + describe(response));
+    }
+
+    /** A resolved Rx call can still contain a TikTok business error; only count an explicit success. */
+    private static void requireSuccess(Object response) throws Exception {
+        if (response == null) throw new IllegalStateException("TikTok returned an empty response");
+        Object code = NativeRead.get(response, "getStatusCode");
+        if (!(code instanceof Number)) code = NativeRead.get(response, "getStatus_code");
+        if (!(code instanceof Number)) code = NativeRead.field(response, "status_code");
+        if (!(code instanceof Number)) code = NativeRead.field(response, "statusCode");
+        if (code instanceof Number) {
+            int value = ((Number) code).intValue();
+            if (value == 0 || value == 200) return;
+            throw new IllegalStateException("TikTok response status " + value);
+        }
+        Object success = NativeRead.get(response, "isSuccess");
+        if (success instanceof Boolean && ((Boolean) success).booleanValue()) return;
+        throw new IllegalStateException("TikTok response did not expose a success status: "
+                + response.getClass().getName());
     }
 
     private static Object call(Method method, Object on, Object... arguments) throws Throwable {
@@ -236,10 +276,43 @@ final class RepostPurge {
         return thing.getClass().getSimpleName() + (text.length() > 160 ? text.substring(0, 160) : text);
     }
 
+    private static String errorMessage(Throwable error) {
+        StringBuilder text = new StringBuilder();
+        Throwable at = error;
+        while (at != null && text.length() < 600) {
+            if (at.getMessage() != null) text.append(' ').append(at.getMessage());
+            text.append(' ').append(at.getClass().getSimpleName());
+            at = at.getCause();
+        }
+        String lower = text.toString().toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("unknownhost") || lower.contains("connectexception")
+                || lower.contains("no route") || lower.contains("timeout") || lower.contains("network is unreachable"))
+            return Local.of("Проверь подключение к интернету и попробуй снова");
+        if (lower.contains("401") || lower.contains("403") || lower.contains("login")
+                || lower.contains("token") || lower.contains("session") || lower.contains("auth"))
+            return Local.of("Сессия TikTok могла истечь. Войди в аккаунт и попробуй снова");
+        if (lower.contains("429") || lower.contains("rate") || lower.contains("too many")
+                || lower.contains("limit") || lower.contains("throttl"))
+            return Local.of("TikTok временно ограничил запросы. Подожди и попробуй снова");
+        if (lower.contains("classnotfound") || lower.contains("nosuchmethod") || lower.contains("nosuchfield")
+                || lower.contains("did not expose a success status") || lower.contains("repost list is unavailable")
+                || lower.contains("page status is unavailable"))
+            return Local.of("Удаление репостов недоступно в этой версии TikTok");
+        return Local.of("Не удалось подтвердить удаление репоста");
+    }
+
+    private static boolean unsupported(String message) {
+        return message != null && message.equals(Local.of("Удаление репостов недоступно в этой версии TikTok"));
+    }
+
     // ------------------------------------------------------------ taking back
 
-    private static void remove(final Activity activity, final List<Entry> entries) {
-        if (running) return;
+    private static void remove(final Activity activity, final String uid, final List<Entry> entries) {
+        if (running || activity.isFinishing()) return;
+        if (!uid.equals(Account.id())) {
+            Popup.show(activity, Local.of("Репосты"), Local.of("Сессия TikTok могла истечь. Войди в аккаунт и попробуй снова"));
+            return;
+        }
         running = true;
         cancelled = false;
 
@@ -251,34 +324,74 @@ final class RepostPurge {
             @Override public void run() {
                 int done = 0, refused = 0;
                 String why = null;
+                final List<Entry> remaining = new ArrayList<Entry>();
+                Object operator = null;
+                Method delete = null, wait = null;
                 try {
-                    Object operator = Class.forName("X.0pPL").getConstructor().newInstance();
-                    Method delete = operator.getClass().getMethod("LLLLL", Integer.class, String.class, String.class);
-                    Method wait = Class.forName("X.19X3").getMethod("LJ");   // the single's blockingGet
-                    for (Entry entry : entries) {
-                        if (cancelled || activity.isFinishing()) break;
-                        try {
-                            take(entry, operator, delete, wait);
-                            done++;
-                            refused = 0;
-                        } catch (Throwable error) {
-                            refused++;
-                            Diary.note("repost purge: refused, " + error);
-                            if (refused >= REFUSALS) {
-                                why = String.valueOf(error);
+                    operator = Class.forName("X.0pPL").getConstructor().newInstance();
+                    delete = operator.getClass().getMethod("LLLLL", Integer.class, String.class, String.class);
+                    wait = Class.forName("X.19X3").getMethod("LJ");   // the single's blockingGet
+                } catch (Throwable error) {
+                    why = errorMessage(error);
+                    Diary.note("repost purge: " + error);
+                    remaining.addAll(entries);
+                }
+
+                if (why == null) {
+                    for (int i = 0; i < entries.size(); i++) {
+                        Entry entry = entries.get(i);
+                        if (cancelled || activity.isFinishing()) {
+                            why = Local.of("Остановлено");
+                            remaining.addAll(entries.subList(i, entries.size()));
+                            break;
+                        }
+                        if (!uid.equals(Account.id())) {
+                            why = Local.of("Сессия TikTok могла истечь. Войди в аккаунт и попробуй снова");
+                            remaining.addAll(entries.subList(i, entries.size()));
+                            break;
+                        }
+
+                        boolean removed = false;
+                        for (int attempt = 0; attempt < 2; attempt++) {
+                            try {
+                                take(entry, operator, delete, wait);
+                                done++;
+                                refused = 0;
+                                removed = true;
+                                break;
+                            } catch (Throwable error) {
+                                why = errorMessage(error);
+                                Diary.note("repost purge: failed item " + entry.item + ": " + error);
+                                if (attempt == 0 && !cancelled && !activity.isFinishing()) {
+                                    showProgress(activity, waiting, done, entries.size(), true);
+                                    try { Thread.sleep(PAUSE); }
+                                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                                } else {
+                                    refused++;
+                                    remaining.add(entry);
+                                }
+                            }
+                        }
+
+                        showProgress(activity, waiting, done, entries.size(), false);
+                        if (!removed && refused >= REFUSALS) {
+                            remaining.addAll(entries.subList(i + 1, entries.size()));
+                            break;
+                        }
+                        if (i + 1 < entries.size() && !cancelled) {
+                            try { Thread.sleep(PAUSE); }
+                            catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                                why = Local.of("Остановлено");
+                                remaining.addAll(entries.subList(i + 1, entries.size()));
                                 break;
                             }
                         }
-                        long until = SystemClock.uptimeMillis() + PAUSE;
-                        while (!cancelled && SystemClock.uptimeMillis() < until) Thread.sleep(50);
                     }
-                } catch (Throwable error) {
-                    why = String.valueOf(error);
-                    Diary.note("repost purge: " + error);
                 }
                 final int removed = done;
-                final boolean stopped = why != null;
                 final boolean cancelledNow = cancelled;
+                final String failure = why;
                 running = false;
                 activity.runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -287,10 +400,21 @@ final class RepostPurge {
                         } catch (Throwable ignored) {
                         }
                         if (activity.isFinishing()) return;
-                        String message = Local.of("Удалено репостов: ") + removed + " / " + entries.size();
-                        if (stopped) message += "\n" + Local.of("TikTok перестал отвечать на запросы. Подождите немного и запустите ещё раз.");
-                        else if (cancelledNow) message += "\n" + Local.of("Остановлено");
-                        Popup.show(activity, Local.of("Репосты"), message);
+                        if (remaining.isEmpty() && !cancelledNow) {
+                            Popup.show(activity, Local.of("Репосты"), Local.of("Все доступные репосты удалены"));
+                            return;
+                        }
+                        String message = Local.of("Удалено репостов: ") + removed
+                                + "\n" + Local.of("Осталось репостов: ") + remaining.size();
+                        if (failure != null && !failure.equals(Local.of("Остановлено"))) message += "\n" + failure;
+                        if (cancelledNow) message += "\n" + Local.of("Остановлено");
+                        if (!remaining.isEmpty() && uid.equals(Account.id()) && !unsupported(failure)) {
+                            Popup.ask(activity, Local.of("Репосты"), message,
+                                    Local.of("Повторить"), () -> remove(activity, uid, new ArrayList<Entry>(remaining)),
+                                    Local.of("Отмена"), null, null, null);
+                        } else {
+                            Popup.show(activity, Local.of("Репосты"), message);
+                        }
                     }
                 });
             }

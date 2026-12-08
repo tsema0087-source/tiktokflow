@@ -28,9 +28,7 @@ final class AdminPanel {
     /** Whether the one looking wears the owner's badge: only then is any of this offered. */
     static boolean owner() {
         try {
-            if (!WARNING_ADMIN_UID.equals(Account.id())) return false;
-            Badges.Badge[] worn = Badges.of(Account.id());
-            if (worn != null) for (Badges.Badge one : worn) if (one != null && "owner".equals(one.id)) return true;
+            return WARNING_ADMIN_UID.equals(Account.id());
         } catch (Throwable ignored) {
         }
         return false;

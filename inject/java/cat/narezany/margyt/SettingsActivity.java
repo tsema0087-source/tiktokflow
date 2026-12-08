@@ -1364,7 +1364,7 @@ public class SettingsActivity extends Activity {
         column.addView(section(REPOSTS));
         LinearLayout reposts = card();
         reposts.addView(new NewPictures.Reposts(this, skin));
-        reposts.addView(actionRow("repeat", Local.of("Удалить все мои репосты"), Local.of("Все репосты пропадут из профиля"), () -> RepostPurge.begin(this)));
+        reposts.addView(actionRow("repeat", Local.of("Удалить все репосты"), Local.of("Удалить все репосты с твоего аккаунта TikTok"), () -> RepostPurge.begin(this)));
         column.addView(wrap(reposts));
 
         column.addView(section(GHOST));

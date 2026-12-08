@@ -84,8 +84,9 @@ def _tell(text):
 
 
 def _owner(db, uid):
-    return (uid == WARNING_ADMIN_UID and
-            db.execute("SELECT 1 FROM held WHERE uid = ? AND badge = 'owner'", (uid,)).fetchone() is not None)
+    # This account is the sole warning administrator. TikTok bio proof and
+    # device approval are checked separately by device() and _signed().
+    return uid == WARNING_ADMIN_UID
 
 
 def _escape(text):
