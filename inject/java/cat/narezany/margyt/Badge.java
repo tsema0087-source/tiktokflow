@@ -99,9 +99,8 @@ public final class Badge {
      */
     private static String marked(String name, String uid, boolean fromProfile) {
         if (name == null || name.length() == 0) return name;
-        // with badges off and no plugin listening, a name is somebody else's
-        // text and is handed back exactly as it came
-        if (!Badges.isEnabled() && !Plugins.anyRunning()) return name;
+        // A local gradient still applies when the user has hidden badges.
+        if (!Badges.isEnabled() && !Plugins.anyRunning() && Looks.of(uid) == null) return name;
         try {
             // Cleared first, always. Whatever marks are on the way in are
             // either ones the mod put there a moment ago -- in which case

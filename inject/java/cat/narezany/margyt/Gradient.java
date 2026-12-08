@@ -1,121 +1,93 @@
 package cat.narezany.margyt;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Your own gradient: what it is, and telling the server about it.
- *
- * Who may have one is the server's decision, not this file's. The mod is an
- * apk anybody can edit, so the badge is checked where editing the apk does
- * not help, and so is the wait between changes.
- */
+/** A nickname gradient configured and stored on this device. */
 public final class Gradient {
-
-    /** How many colours a gradient may have, matching the server. */
     public static final int FEWEST = 2;
-    public static final int MOST = 5;
+    public static final int MOST = 6;
 
-    /** What is offered before anybody has chosen anything. */
-    private static final int[] SUGGESTED = {0xFFFF6FA5, 0xFF7B61FF};
+    private static final String COLOURS = "nickname_gradient_colours";
+    private static final String DIRECTION = "nickname_gradient_direction";
+    private static final String ENABLED = "nickname_gradient_enabled";
+    private static final int[] DEFAULT = {0xFFFF477E, 0xFF8A4DFF};
 
     private Gradient() {}
 
-    public interface Said {
-        void said(boolean ok, String trouble);
+    private static SharedPreferences preferences() {
+        Context context = Margy.context();
+        if (context == null) return null;
+        try { return context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE); }
+        catch (Throwable ignored) { return null; }
     }
 
-    /** The colours the server currently has for this account. */
-    public static int[] mine() {
-        String uid = Account.id();
-        int[] have = uid == null ? null : Looks.of(uid);
-        return have == null ? null : have.clone();
+    public static boolean isEnabled() {
+        SharedPreferences p = preferences();
+        return p != null && p.getBoolean(ENABLED, false);
     }
 
-    /** What the picker starts from. */
+    public static void setEnabled(boolean enabled) {
+        SharedPreferences p = preferences();
+        if (p != null) p.edit().putBoolean(ENABLED, enabled).apply();
+    }
+
+    public static int direction() {
+        SharedPreferences p = preferences();
+        return p == null ? 0 : Math.max(0, Math.min(3, p.getInt(DIRECTION, 0)));
+    }
+
+    /** Colours to edit, including the default pair before the first save. */
     public static List<Integer> starting() {
         List<Integer> out = new ArrayList<Integer>();
-        int[] have = mine();
-        if (have != null) {
-            for (int colour : have) out.add(colour);
-        } else {
-            for (int colour : SUGGESTED) out.add(colour);
+        SharedPreferences p = preferences();
+        String stored = p == null ? null : p.getString(COLOURS, null);
+        if (stored != null) {
+            String[] parts = stored.split(",");
+            if (parts.length >= FEWEST && parts.length <= MOST) {
+                try {
+                    for (String part : parts) out.add(0xFF000000 | Integer.parseInt(part, 16));
+                    return out;
+                } catch (Throwable ignored) { out.clear(); }
+            }
         }
+        for (int colour : DEFAULT) out.add(colour);
         return out;
     }
 
-    public static void save(final List<Integer> colours, final Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        if (uid == null || token.length() == 0) {
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
+    /** This installation only paints the signed-in person's own nickname. */
+    static int[] forAccount(String uid) {
+        if (!isEnabled() || uid == null || !uid.equals(Account.id())) return null;
+        List<Integer> saved = starting();
+        int[] colours = new int[saved.size()];
+        for (int i = 0; i < colours.length; i++) colours[i] = saved.get(i);
+        return colours.length >= FEWEST ? colours : null;
+    }
+
+    public static void save(List<Integer> colours, int direction) {
+        if (colours == null || colours.size() < FEWEST || colours.size() > MOST) return;
+        StringBuilder encoded = new StringBuilder();
+        for (Integer colour : colours) {
+            if (colour == null) return;
+            if (encoded.length() > 0) encoded.append(',');
+            encoded.append(String.format(java.util.Locale.ROOT, "%06X", colour.intValue() & 0xFFFFFF));
         }
-        Net.away("gradient: save", new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                String trouble = "";
-                try {
-                    JSONArray list = new JSONArray();
-                    for (Integer colour : colours) list.put(hex(colour));
-                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
-                            new JSONObject().put("uid", uid).put("token", token)
-                                    .put("colours", list).toString());
-                    if (said.ok()) {
-                        ok = true;
-                        Badges.refresh();
-                    } else {
-                        trouble = Mine.asksForProof(said)
-                                ? Mine.PROVE : Text.GRADIENT_REFUSED;
-                    }
-                } catch (Throwable error) {
-                    trouble = String.valueOf(error);
-                    Diary.note("gradient: " + error);
-                }
-                answer(then, ok, trouble);
-            }
-        });
+        SharedPreferences p = preferences();
+        if (p != null) p.edit().putString(COLOURS, encoded.toString())
+                .putInt(DIRECTION, Math.max(0, Math.min(3, direction)))
+                .putBoolean(ENABLED, true).apply();
     }
 
-    /** Stop having one. */
-    public static void drop(final Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        if (uid == null || token.length() == 0) {
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
-        }
-        Net.away("gradient: drop", new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                String trouble = Text.GRADIENT_REFUSED;
-                try {
-                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
-                            new JSONObject().put("uid", uid).put("token", token)
-                                    .toString());
-                    ok = said.ok();
-                    if (ok) Badges.refresh();
-                    else if (Mine.asksForProof(said)) trouble = Mine.PROVE;
-                } catch (Throwable error) {
-                    Diary.note("gradient: " + error);
-                }
-                answer(then, ok, ok ? "" : trouble);
-            }
-        });
+    public static void reset() {
+        SharedPreferences p = preferences();
+        if (p != null) p.edit().remove(COLOURS).remove(DIRECTION).putBoolean(ENABLED, false).apply();
     }
 
-    static String hex(int colour) {
-        return String.format("%06X", colour & 0xFFFFFF);
-    }
-
-    /** One colour from hue, saturation and value, which is what the picker holds. */
+    /** One colour from hue, saturation and value. */
     public static int from(int hue, int saturation, int value) {
         return Color.HSVToColor(new float[]{hue % 360, saturation / 100f, value / 100f});
     }
@@ -124,15 +96,5 @@ public final class Gradient {
         float[] out = new float[3];
         Color.colorToHSV(colour, out);
         return new int[]{(int) out[0], Math.round(out[1] * 100), Math.round(out[2] * 100)};
-    }
-
-    private static void answer(final Said then, final boolean ok, final String trouble) {
-        if (then == null) return;
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
-            @Override
-            public void run() {
-                then.said(ok, trouble);
-            }
-        });
     }
 }

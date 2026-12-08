@@ -132,8 +132,8 @@ final class Text {
             "Положення по вертикалі", "Vertical position");
     static final String PROFILE_CROP_ZOOM = pick("Масштаб значка",
             "Масштаб значка", "Badge scale");
-    static final String PROFILE_GRADIENT = pick("Градиент ника", "Градієнт імені",
-            "Nickname gradient");
+    static final String PROFILE_GRADIENT = pick("Мой градиент", "Мій градієнт",
+            "My gradient");
     static final String PROFILE_START = pick("Первый цвет", "Перший колір", "First colour");
     static final String PROFILE_END = pick("Второй цвет", "Другий колір", "Second colour");
     static final String PROFILE_MIDDLE = pick("Центральный цвет", "Центральний колір", "Middle colour");
@@ -336,9 +336,27 @@ final class Text {
 
     // ------------------------------------------------------------ the gradient
 
-    static final String GRADIENT = pick("Градиент на ник", "Градієнт на нік", "Name gradient");
+    static final String GRADIENT = pick("Мой градиент", "Мій градієнт", "My gradient");
 
-    static final String GRADIENT_NOTE = pick("Видят все с Tiktokflow. Менять можно раз в минуту.", "Бачать усі з Tiktokflow. Змінювати можна раз на хвилину.", "Seen by everyone with Tiktokflow. Can change once a minute.");
+    static final String MY_GRADIENT = GRADIENT;
+    static final String MY_GRADIENT_NOTE = pick(
+            "Настрой цвета и направление. Этот градиент виден только на твоём устройстве.",
+            "Налаштуй кольори й напрямок. Цей градієнт видно лише на твоєму пристрої.",
+            "Choose the colours and direction. This gradient is only shown on your device.");
+    static final String GRADIENT_PREVIEW = pick("Предпросмотр ника", "Попередній перегляд імені", "Nickname preview");
+    static final String GRADIENT_PICK_COLOUR = pick("Выбрать цвет", "Вибрати колір", "Choose a colour");
+    static final String GRADIENT_APPLY = pick("Сохранить и применить", "Зберегти й застосувати", "Save and apply");
+    static final String GRADIENT_ENABLED = pick("Показывать на моём нике", "Показувати на моєму імені", "Show on my name");
+    static final String GRADIENT_DIRECTION_LABEL = pick("Направление", "Напрямок", "Direction");
+    static final String GRADIENT_DIRECTION_HORIZONTAL = pick("Слева направо", "Зліва направо", "Left to right");
+    static final String GRADIENT_DIRECTION_VERTICAL = pick("Сверху вниз", "Згори вниз", "Top to bottom");
+    static final String GRADIENT_DIRECTION_DIAGONAL = pick("По диагонали", "По діагоналі", "Diagonal");
+    static final String GRADIENT_DIRECTION_REVERSE = pick("Обратная диагональ", "Зворотна діагональ", "Reverse diagonal");
+    static final String GRADIENT_HEX = pick("Код цвета #RRGGBB", "Код кольору #RRGGBB", "Colour code #RRGGBB");
+    static final String GRADIENT_PALETTE = pick("Палитра", "Палітра", "Palette");
+    static final String GRADIENT_RESET = pick("Сбросить градиент", "Скинути градієнт", "Reset gradient");
+
+    static final String GRADIENT_NOTE = MY_GRADIENT_NOTE;
 
     static final String GRADIENT_ONLY = pick(
             "Только для поддержавших разработку",
@@ -1428,7 +1446,7 @@ final class Text {
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
     static final String PAGE_ADVANCED_APPEARANCE_NOTE = pick("Настрой стиль и цвета интерфейса", "Налаштуй стиль і кольори інтерфейсу", "Choose the interface style and colours");
     static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
-    static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с Tiktokflow", "Кольоровий нік, який бачать усі з Tiktokflow", "A coloured name everyone with Tiktokflow sees");
+    static final String PAGE_GRADIENT_NOTE = MY_GRADIENT_NOTE;
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
     static final String PAGE_LOOK_NOTE = pick("Новый или старый профиль TikTok", "Новий або старий профіль TikTok", "TikTok's new or old profile");
     static final String NEW_PROFILE_NOTE = pick("Новый профиль TikTok с именем слева.", "Новий профіль TikTok з ім'ям ліворуч.", "TikTok's new profile with the name on the left.");

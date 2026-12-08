@@ -244,22 +244,72 @@ final class RepostPurge {
         Diary.note("repost purge: " + entry.item + " -> " + describe(response));
     }
 
-    /** A resolved Rx call can still contain a TikTok business error; only count an explicit success. */
+    /** A resolved Rx call may return a response wrapper with no public status accessor. */
     private static void requireSuccess(Object response) throws Exception {
         if (response == null) throw new IllegalStateException("TikTok returned an empty response");
-        Object code = NativeRead.get(response, "getStatusCode");
-        if (!(code instanceof Number)) code = NativeRead.get(response, "getStatus_code");
-        if (!(code instanceof Number)) code = NativeRead.field(response, "status_code");
-        if (!(code instanceof Number)) code = NativeRead.field(response, "statusCode");
-        if (code instanceof Number) {
-            int value = ((Number) code).intValue();
-            if (value == 0 || value == 200) return;
+        Integer code = status(response, 0);
+        if (code != null) {
+            int value = code.intValue();
+            if (value == 0 || (value >= 200 && value < 300)) return;
             throw new IllegalStateException("TikTok response status " + value);
         }
         Object success = NativeRead.get(response, "isSuccess");
-        if (success instanceof Boolean && ((Boolean) success).booleanValue()) return;
-        throw new IllegalStateException("TikTok response did not expose a success status: "
-                + response.getClass().getName());
+        if (!(success instanceof Boolean)) success = NativeRead.get(response, "getSuccess");
+        if (success instanceof Boolean) {
+            if (((Boolean) success).booleanValue()) return;
+            throw new IllegalStateException("TikTok response reports failure: " + describe(response));
+        }
+        // The native API's blockingGet completed without an exception. Some
+        // success response types (including this repost endpoint) have no
+        // status getter. The final refresh below checks whether the repost is
+        // actually gone before we report completion or offer another try.
+        Diary.note("repost purge: opaque resolved response: " + describe(response));
+    }
+
+    /** Find a response status directly or one layer down in TikTok's wrapper. */
+    private static Integer status(Object response, int depth) {
+        if (response == null || depth > 1) return null;
+        String[] methods = {"getStatusCode", "getStatus_code", "getErrorCode", "getError_code"};
+        String[] fields = {"status_code", "statusCode", "error_code", "errorCode"};
+        for (String name : methods) {
+            Integer value = integer(NativeRead.get(response, name));
+            if (value != null) return value;
+        }
+        for (String name : fields) {
+            Integer value = integer(NativeRead.field(response, name));
+            if (value == null) value = integer(privateField(response, name));
+            if (value != null) return value;
+        }
+        String[] wrappers = {"getBaseResp", "getBase_resp", "getResponse", "getData"};
+        for (String name : wrappers) {
+            Object nested = NativeRead.get(response, name);
+            if (nested != null && nested != response) {
+                Integer value = status(nested, depth + 1);
+                if (value != null) return value;
+            }
+        }
+        return null;
+    }
+
+    private static Object privateField(Object object, String name) {
+        for (Class<?> type = object.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(object);
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static Integer integer(Object value) {
+        if (value instanceof Number) return Integer.valueOf(((Number) value).intValue());
+        if (value instanceof String) {
+            try { return Integer.valueOf(((String) value).trim()); }
+            catch (Throwable ignored) { }
+        }
+        return null;
     }
 
     private static Object call(Method method, Object on, Object... arguments) throws Throwable {
@@ -268,6 +318,14 @@ final class RepostPurge {
         } catch (InvocationTargetException error) {
             throw error.getCause() == null ? error : error.getCause();
         }
+    }
+
+    private static void showVerifying(Activity activity, final Waiting waiting) {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (!cancelled) waiting.words.setText(Local.of("Проверяем удаление репостов..."));
+            }
+        });
     }
 
     private static String describe(Object thing) {
@@ -387,6 +445,33 @@ final class RepostPurge {
                                 break;
                             }
                         }
+                    }
+                }
+                // TikTok has response wrappers with no status getter. Verify
+                // against the account's own repost list before reporting the
+                // final count, and include newly available reposts for retry.
+                if (!cancelled && !activity.isFinishing()) {
+                    showVerifying(activity, waiting);
+                    try {
+                        if (!uid.equals(Account.id())) throw new IllegalStateException("TikTok account changed");
+                        List<Entry> current = list(uid, activity, waiting);
+                        java.util.HashSet<String> live = new java.util.HashSet<String>();
+                        for (Entry entry : current) live.add(entry.item + "/" + entry.repost);
+                        done = 0;
+                        for (Entry entry : entries)
+                            if (!live.contains(entry.item + "/" + entry.repost)) done++;
+                        remaining.clear();
+                        remaining.addAll(current);
+                        if (!remaining.isEmpty() && why == null)
+                            why = Local.of("Удаление ещё не завершено");
+                        Diary.note("repost purge: verification found " + remaining.size()
+                                + " reposts remaining; " + done + " removed");
+                    } catch (Throwable verificationError) {
+                        why = errorMessage(verificationError);
+                        done = 0;
+                        remaining.clear();
+                        remaining.addAll(entries);
+                        Diary.note("repost purge: verification failed: " + verificationError);
                     }
                 }
                 final int removed = done;

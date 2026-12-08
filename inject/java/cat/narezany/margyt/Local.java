@@ -46,7 +46,7 @@ final class Local {
         add("Мои значки", "Мої значки", "My badges");
         add("Получить", "Отримати", "Get");
         add("Уже у тебя", "Вже в тебе", "Already yours");
-        add("Поддержать разработку Tiktokflow. Вместе со значком даётся золотая рамка на аватарку и градиент ника.", "Підтримати розробку Tiktokflow. Разом зі значком дається золота рамка на аватарку й градієнт ніка.", "Support the making of Tiktokflow. The badge comes with a golden frame for your avatar and a gradient nick.");
+        add("Поддержать разработку Tiktokflow. Вместе со значком даётся золотая рамка на аватарку.", "Підтримати розробку Tiktokflow. Разом зі значком дається золота рамка на аватарку.", "Support the making of Tiktokflow. The badge comes with a golden frame for your avatar.");
         add("Поддержать", "Підтримати", "Support");
         add("Сейчас у тебя монет: ", "Зараз у тебе монет: ", "Your coins now: ");
         add("Накопить 75 000 монет в Деп калькуляторе и купить на них значок.", "Накопичити 75 000 монет у Деп калькуляторі й купити за них значок.", "Save up 75,000 coins in the Dep Calculator and buy the badge with them.");
@@ -289,6 +289,8 @@ final class Local {
         add("Повторяем неудачный запрос...", "Повторюємо невдалий запит...", "Retrying the failed request...");
         add("Считаем ваши репосты...", "Рахуємо твої репости...", "Counting your reposts...");
         add("Удаляем ваши репосты...", "Видаляємо твої репости...", "Deleting your reposts...");
+        add("Проверяем удаление репостов...", "Перевіряємо видалення репостів...", "Verifying repost removal...");
+        add("Удаление ещё не завершено", "Видалення ще не завершено", "Some reposts are still there");
         add("Остановлено", "Зупинено", "Stopped");
         add("У вас нет репостов", "У тебе немає репостів", "You have no reposts");
         add("Все доступные репосты удалены", "Усі доступні репости видалено", "All available reposts have been deleted");
@@ -991,9 +993,9 @@ final class Local {
         add("Акцент меняет цвет кнопок и вкладок. Тема и шрифты отдельно.",
                 "Акцент змінює колір кнопок і вкладок. Тема й шрифти окремо.",
                 "The accent recolours buttons and tabs. Theme and fonts are separate.");
-        add("Значки и градиент на ник. Сначала надо один раз подтвердить аккаунт.",
-                "Значки й градієнт на нік. Спершу треба один раз підтвердити акаунт.",
-                "Badges and a gradient name. Confirm the account once first.");
+        add("Рамки профиля и собственный градиент ника.",
+                "Рамки профілю й власний градієнт імені.",
+                "Profile frames and a custom nickname gradient.");
         add("Удержание «Отправить» открывает скачивание и перемотку, удержание края видео ускоряет его.",
                 "Утримання «Надіслати» відкриває завантаження й перемотування, утримання краю відео пришвидшує його.",
                 "Hold Share for downloading and seeking; hold the edge of a video to speed it up.");
@@ -1015,9 +1017,9 @@ final class Local {
         add("Акцент, тема и шрифты",
                 "Акцент, тема та шрифти",
                 "Accent, theme and fonts");
-        add("Значки, градиент и аккаунт",
-                "Значки, градієнт і акаунт",
-                "Badges, gradient and account");
+        add("Профиль, рамки и градиент",
+                "Профіль, рамки й градієнт",
+                "Profile, frames and gradient");
         add("Просмотр, кнопки, защита экрана и регион",
                 "Перегляд, кнопки, захист екрана та регіон",
                 "Viewing, buttons, screen protection and region");

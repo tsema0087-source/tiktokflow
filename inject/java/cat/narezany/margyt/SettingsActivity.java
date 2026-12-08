@@ -57,7 +57,6 @@ public class SettingsActivity extends Activity {
     private TextView restartWhy, restartAction;
     private GradientDrawable restartBackground;
     private boolean rebuildQueued;
-    private boolean badgePlacementOpen,gradientFineOpen;
     private String disclosureKey,renderDisclosureKey;
     private boolean collapsing;
     private final java.util.Map<String,java.util.List<DisclosureBody>> disclosureBodies=new java.util.HashMap<>();
@@ -140,9 +139,8 @@ public class SettingsActivity extends Activity {
             new Shelf(1, "advancedappearance", "palette", Text.ADVANCED_APPEARANCE, Text.PAGE_ADVANCED_APPEARANCE_NOTE, Text.ADVANCED_APPEARANCE),
             new Shelf(1, "typing", "edit", TYPING, TYPING_NOTE, TYPING),
             new Shelf(1, "motionblur", "animation", MOTION_BLUR, MOTION_BLUR_NOTE, MOTION_BLUR),
-            new Shelf(2, "badges", "verified", Text.BADGES, Text.PAGE_BADGES_NOTE, Text.BADGES),
             new Shelf(2, "frames", "account_circle", FRAMES, FRAMES_NOTE, FRAMES),
-            new Shelf(2, "gradient", "palette", Text.GRADIENT, Text.PAGE_GRADIENT_NOTE, Text.GRADIENT),
+            new Shelf(2, "gradient", "palette", Text.MY_GRADIENT, Text.MY_GRADIENT_NOTE, Text.MY_GRADIENT),
             new Shelf(2, "look", "account_circle", Text.PROFILE_VIEW, Text.PAGE_LOOK_NOTE, Text.PROFILE_VIEW),
             new Shelf(2, "account", "fingerprint", Text.ACCOUNT, Text.PAGE_ACCOUNT_NOTE, Text.ACCOUNT),
             new Shelf(2, "reposts", "repeat", REPOSTS, REPOSTS_NOTE, REPOSTS),
@@ -864,31 +862,8 @@ public class SettingsActivity extends Activity {
         column.addView(section(FRAMES));
         column.addView(wrap(framesCard()));
 
-        column.addView(section(Text.GRADIENT));
+        column.addView(section(Text.MY_GRADIENT));
         column.addView(wrap(gradientCard()));
-
-        column.addView(section(Text.BADGES));
-        column.addView(badgeTabs());
-        if (badgesTab == 1) {
-            badgesToGet();
-        } else {
-            LinearLayout badges = card();
-            final SettingsPictures.Badged badged = new SettingsPictures.Badged(this, skin, Badges.isEnabled());
-            badges.addView(badged);
-            badges.addView(toggleRow("favorite_border", Text.BADGES_ON, Badges.isEnabled(), on -> {
-                Badges.setEnabled(on);
-                badged.set(on);
-            }));
-            badges.addView(line());
-            badges.addView(mineHead());
-            if (mineOpen) badges.addView(appear(mineRows()));
-            if (AdminPanel.owner()) {
-                // the owner's alone: which phones may use the admin inside TikTok
-                badges.addView(line());
-                badges.addView(actionRow("fingerprint", Text.ADMIN_DEVICES, null, () -> AdminPanel.devices(this)));
-            }
-            column.addView(wrap(badges));
-        }
 
         column.addView(section(Text.ACCOUNT));
         LinearLayout account = card();
@@ -1571,6 +1546,7 @@ public class SettingsActivity extends Activity {
 
     private java.util.List<Integer> gradientColours;
     private int gradientSlot;
+    private int gradientDirection = -1;
 
     /**
      * The first thing on the screen, and the only thing here that asks for
@@ -1843,22 +1819,21 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout gradientCard() {
         LinearLayout card = card();
-        if (!Mine.holds(Tester.SUPPORTER)) {
-            card.addView(actionRow("gradient", Text.GRADIENT, null, () -> {}));
-            card.addView(caption(Text.GRADIENT_ONLY));
-            return card;
-        }
         if (gradientColours == null) gradientColours = Gradient.starting();
+        if (gradientDirection < 0 || gradientDirection > 3) gradientDirection = Gradient.direction();
         if (gradientSlot >= gradientColours.size()) gradientSlot = 0;
 
         card.addView(gradientPreview());
         card.addView(gradientDots());
-
-        int[] hsv = Gradient.hsv(gradientColours.get(gradientSlot));
-        card.addView(slider(Text.GRADIENT_HUE, hsv[0], 359, value -> setSlot(value, -1, -1)));
-        card.addView(slider(Text.GRADIENT_SAT, hsv[1], 100, value -> setSlot(-1, value, -1)));
-        card.addView(slider(Text.GRADIENT_VALUE, hsv[2], 100, value -> setSlot(-1, -1, value)));
-
+        card.addView(actionRow("palette", Text.GRADIENT_PICK_COLOUR + " · "
+                + String.format(Locale.ROOT, "#%06X", gradientColours.get(gradientSlot) & 0xFFFFFF),
+                null, () -> chooseGradientColour(gradientSlot)));
+        card.addView(line());
+        card.addView(actionRow("swap_horiz", Text.GRADIENT_DIRECTION_LABEL + ": "
+                + gradientDirectionName(), null, () -> {
+            gradientDirection = (gradientDirection + 1) % 4;
+            rebuild();
+        }));
         card.addView(line());
         if (gradientColours.size() < Gradient.MOST) {
             card.addView(actionRow("palette", Text.GRADIENT_ADD, null, () -> {
@@ -1875,29 +1850,35 @@ public class SettingsActivity extends Activity {
             }));
         }
         card.addView(line());
-        card.addView(actionRow("star", Text.GRADIENT_SAVE, null, () -> Gradient.save(
-                gradientColours, (ok, trouble) -> {
-                    if (needsProof(ok, trouble)) return;
-                    Popup.show(this, Text.GRADIENT,
-                            ok ? Text.GRADIENT_SAVED : trouble, Text.TEST_CLOSE);
-                })));
-        card.addView(actionRow("visibility_off", Text.GRADIENT_OFF, null, () -> Gradient.drop(
-                (ok, trouble) -> {
-                    if (needsProof(ok, trouble)) return;
-                    Popup.show(this, Text.GRADIENT,
-                            ok ? Text.GRADIENT_SAVED : trouble, Text.TEST_CLOSE);
-                })));
-        card.addView(caption(Text.GRADIENT_NOTE));
+        card.addView(liveToggleRow("visibility", Text.GRADIENT_ENABLED, Gradient.isEnabled(), on -> {
+            Gradient.setEnabled(on);
+            rebuild();
+        }));
+        card.addView(line());
+        card.addView(actionRow("check", Text.GRADIENT_APPLY, null, () -> {
+            Gradient.save(gradientColours, gradientDirection);
+            Popup.show(this, Text.MY_GRADIENT, Text.GRADIENT_SAVED, Text.TEST_CLOSE);
+            rebuild();
+        }));
+        card.addView(line());
+        card.addView(actionRow("restart_alt", Text.GRADIENT_RESET, null, () -> {
+            Gradient.reset();
+            gradientColours = Gradient.starting();
+            gradientDirection = 0;
+            gradientSlot = 0;
+            rebuild();
+        }));
+        card.addView(caption(Text.MY_GRADIENT_NOTE));
         return card;
     }
 
-    private void setSlot(int hue, int saturation, int value) {
-        int[] hsv = Gradient.hsv(gradientColours.get(gradientSlot));
-        if (hue >= 0) hsv[0] = hue;
-        if (saturation >= 0) hsv[1] = saturation;
-        if (value >= 0) hsv[2] = value;
-        gradientColours.set(gradientSlot, Gradient.from(hsv[0], hsv[1], hsv[2]));
-        rebuild();
+    private String gradientDirectionName() {
+        switch (gradientDirection) {
+            case 1: return Text.GRADIENT_DIRECTION_VERTICAL;
+            case 2: return Text.GRADIENT_DIRECTION_DIAGONAL;
+            case 3: return Text.GRADIENT_DIRECTION_REVERSE;
+            default: return Text.GRADIENT_DIRECTION_HORIZONTAL;
+        }
     }
 
     private View gradientPreview() {
@@ -1906,14 +1887,35 @@ public class SettingsActivity extends Activity {
         View bar = new View(this);
         android.graphics.drawable.GradientDrawable paint =
                 new Design.ColourSample(
-                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        gradientDirection == 1 ? android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                                : gradientDirection == 2 ? android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                                : gradientDirection == 3 ? android.graphics.drawable.GradientDrawable.Orientation.BL_TR
+                                : android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
                         colours);
         paint.setCornerRadius(dp(10));
         bar.setBackground(paint);
         LinearLayout holder = new LinearLayout(this);
+        holder.setOrientation(LinearLayout.VERTICAL);
+        holder.setGravity(Gravity.CENTER_HORIZONTAL);
         holder.setPadding(dp(16), dp(14), dp(16), dp(6));
-        holder.addView(bar, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(28)));
+        TextView sample = new TextView(this);
+        sample.setText("Tiktokflow");
+        sample.setTextColor(skin.text);
+        sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        sample.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        sample.setGravity(Gravity.CENTER);
+        holder.addView(sample, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
+        TextView label = new TextView(this);
+        label.setText(Text.GRADIENT_PREVIEW);
+        label.setTextColor(skin.muted);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        holder.addView(label);
+        sample.post(() -> Looks.paint(sample, colours, sample.getText(), gradientDirection));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(24));
+        barParams.topMargin = dp(8);
+        holder.addView(bar, barParams);
         return holder;
     }
 
@@ -1926,11 +1928,88 @@ public class SettingsActivity extends Activity {
             Dot dot = new Dot(this, gradientColours.get(i), i == gradientSlot);
             dot.setOnClickListener(v -> {
                 gradientSlot = at;
-                rebuild();
+                chooseGradientColour(at);
             });
             line.addView(dot, new LinearLayout.LayoutParams(dp(36), dp(36), 1f));
         }
         return line;
+    }
+
+    private void chooseGradientColour(final int slot) {
+        if (slot < 0 || slot >= gradientColours.size()) return;
+        final LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(8));
+        final AccentColourPicker picker = new AccentColourPicker(this, gradientColours.get(slot));
+        final View sample = new View(this);
+        GradientDrawable swatch = new GradientDrawable();
+        swatch.setShape(GradientDrawable.OVAL);
+        sample.setBackground(swatch);
+        LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+        swatchParams.gravity = Gravity.CENTER_HORIZONTAL;
+        content.addView(sample, swatchParams);
+        final EditText hex = new EditText(this);
+        hex.setSingleLine(true);
+        hex.setHint(Text.GRADIENT_HEX);
+        hex.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        hex.setText(String.format(Locale.ROOT, "#%06X", gradientColours.get(slot) & 0xFFFFFF));
+        content.addView(hex, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
+        picker.onColourChanged(colour -> {
+            swatch.setBackgroundTintList(android.content.res.ColorStateList.valueOf(colour));
+            String code = String.format(Locale.ROOT, "#%06X", colour & 0xFFFFFF);
+            if (!hex.hasFocus() && !code.equals(hex.getText().toString())) hex.setText(code);
+        });
+        swatch.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gradientColours.get(slot)));
+        hex.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String value = s.toString().trim().replace("#", "");
+                if (value.length() == 6) {
+                    try { picker.setColour(0xFF000000 | Integer.parseInt(value, 16)); }
+                    catch (NumberFormatException ignored) { }
+                }
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+        picker.setContentDescription(Text.GRADIENT_PICK_COLOUR);
+        content.addView(picker, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(238)));
+        TextView paletteTitle = new TextView(this);
+        paletteTitle.setText(Text.GRADIENT_PALETTE);
+        paletteTitle.setTextColor(skin.text);
+        paletteTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        content.addView(paletteTitle);
+        android.widget.HorizontalScrollView paletteScroll = new android.widget.HorizontalScrollView(this);
+        paletteScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout palette = new LinearLayout(this);
+        palette.setPadding(0, dp(8), 0, dp(8));
+        int[] presets = {0xFFEF5350,0xFFFF7043,0xFFFFA726,0xFFFFCA28,0xFFD4E157,
+                0xFF66BB6A,0xFF26A69A,0xFF26C6DA,0xFF29B6F6,0xFF42A5F5,
+                0xFF5C6BC0,0xFF7E57C2,0xFFAB47BC,0xFFEC407A,0xFF8D6E63,
+                0xFF546E7A,0xFF111111,0xFFFFFFFF};
+        for (final int colour : presets) {
+            Dot dot = new Dot(this, colour, false);
+            dot.setContentDescription(String.format(Locale.ROOT, "#%06X", colour & 0xFFFFFF));
+            Motion.touch(dot);
+            dot.setOnClickListener(v -> picker.setColour(colour));
+            LinearLayout.LayoutParams dotSize = new LinearLayout.LayoutParams(dp(36), dp(36));
+            dotSize.rightMargin = dp(8);
+            palette.addView(dot, dotSize);
+        }
+        paletteScroll.addView(palette);
+        content.addView(paletteScroll);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        new ModDialog.Builder(this, skin).setTitle(Text.GRADIENT_PICK_COLOUR)
+                .setView(scroll).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    gradientColours.set(slot, picker.colour());
+                    gradientSlot = slot;
+                    rebuild();
+                }).show();
     }
 
     private static String fpsName(String which) {
@@ -5348,9 +5427,8 @@ public class SettingsActivity extends Activity {
         if ("font".equals(pageId)) return "font fonts шрифт шрифты шрифти emoji эмодзи емодзі";
         if ("typing".equals(pageId)) return "typing набор текста набір тексту клавиатура keyboard";
         if ("motionblur".equals(pageId)) return "motion blur размытие рух розмиття";
-        if ("badges".equals(pageId)) return "badge badges значок значки відзнаки";
         if ("frames".equals(pageId)) return "frame frames рамка рамки рамка профілю";
-        if ("gradient".equals(pageId)) return "gradient градиент градієнт цвет цвета колір кольори";
+        if ("gradient".equals(pageId)) return "gradient custom мой градиент кольори колір цвета цвета палитра palette nickname ник градієнт";
         if ("feed".equals(pageId)) return "feed лента стрічка реклама ads";
         if ("video".equals(pageId)) return "video видео відео звук качество якість";
         if ("region".equals(pageId)) return "region country страна країна регион регіон";
@@ -5426,7 +5504,6 @@ public class SettingsActivity extends Activity {
             found += searchHit(results, Text.DOWNLOADS, Text.SEARCH_DOWNLOADS, () -> { });
             found += searchHit(results, Text.BACKUP, Text.SEARCH_BACKUP, () -> { });
             found += searchHit(results, Text.FONT, Text.SEARCH_FONT, () -> { fontOpen = true; });
-            found += searchHit(results, Text.BADGES, Text.SEARCH_BADGES, () -> { mineOpen = true; });
         }
         if (found == 0) results.addView(caption(Text.SEARCH_NONE));
         column.addView(wrap(results));
@@ -5737,7 +5814,7 @@ public class SettingsActivity extends Activity {
     private static boolean inLite(String section) {
         return section.equals(Text.REGION) || section.equals(Text.COUNTRY)
                 || section.equals(Text.ACCENT) || section.equals(Text.THEME)
-                || section.equals(Text.DOWNLOADS) || section.equals(Text.BADGES) || section.equals(Text.ACCOUNT)
+                || section.equals(Text.DOWNLOADS) || section.equals(Text.ACCOUNT)
                 || section.equals(Text.FUN_SCREAMERS) || section.equals(Text.FUN_CAT) || section.equals(Text.FUN_LAG)
                 || section.equals(Text.DIAGNOSTICS) || section.equals(Text.DIARY)
                 || section.equals(Text.THANKS) || section.equals(Text.LINKS) || section.equals(Text.CHANNEL);
