@@ -171,6 +171,22 @@ def fixed_launcher(axml: Axml, alias_name: str) -> None:
     ])
 
 
+def launcher_component(axml: Axml) -> str:
+    """Return the original launcher component in fully qualified form."""
+    entries = launcher_elements(axml)
+    if not entries:
+        raise ManifestError("this apk has no launcher entry")
+    name = axml.attr_string(entries[0], "name")
+    package = package_name(axml) or ""
+    if not name:
+        raise ManifestError("the launcher entry has no component name")
+    if name.startswith("."):
+        return package + name
+    if "." not in name:
+        return package + "." + name
+    return name
+
+
 def shared_authorities(axml: Axml, package: str) -> List[str]:
     """Provider authorities that are not spelled with the package name.
 
