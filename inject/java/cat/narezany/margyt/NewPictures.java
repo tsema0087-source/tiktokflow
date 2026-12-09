@@ -45,7 +45,7 @@ final class NewPictures {
         Ghosting(Context context, Skin skin, boolean on) {
             super(context, skin, 150);
             this.on = new SettingsPictures.Eased(on ? 1f : 0f);
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
         }
 
         void set(boolean value) {

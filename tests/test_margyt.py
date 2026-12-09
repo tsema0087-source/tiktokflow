@@ -103,6 +103,16 @@ class AxmlTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertEqual(axml.attr_string(found[0], "name"), "cat.narezany.fixture.Splash")
 
+    def test_fixed_launcher_replaces_the_old_launcher_filter(self):
+        axml = Axml.parse(self.raw)
+        manifest_module.fixed_launcher(axml, "cat.narezany.margyt.FixedLauncher")
+        entries = manifest_module.launcher_elements(axml)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(axml.attr_string(entries[0], "name"),
+                         "cat.narezany.margyt.FixedLauncher")
+        self.assertEqual(axml.attr_string(entries[0], "targetActivity"),
+                         "cat.narezany.fixture.MainActivity")
+
     def test_label_becomes_an_inline_string(self):
         axml = Axml.parse(self.raw)
         manifest_module.set_label(axml, "Tiktokflow")
@@ -477,7 +487,7 @@ class AccentSourceTest(unittest.TestCase):
         self.assertIn('"follow_add"', colors)
         self.assertIn('"unread_badge"', colors)
 
-    def test_settings_rebuild_restores_scroll_and_keeps_icon_columns_aligned(self):
+    def test_settings_rebuild_restores_scroll_and_has_no_icon_picker(self):
         source = os.path.join(ROOT, "inject", "java", "cat", "narezany", "margyt",
                               "SettingsActivity.java")
         with open(source, encoding="utf-8") as handle:
@@ -485,9 +495,8 @@ class AccentSourceTest(unittest.TestCase):
         self.assertIn("final int previousScroll = page == null ? 0 : page.getScrollY()", java)
         self.assertIn("addOnPreDrawListener(scrollRestoreListener)", java)
         self.assertIn("page.scrollTo(0, requestedScrollY)", java)
-        # the icons are a carousel now, centred on the chosen one after a rebuild
-        self.assertIn("private View iconCarousel()", java)
-        self.assertIn("centre(scroll, chosen)", java)
+        self.assertNotIn("iconCarousel()", java)
+        self.assertNotIn("CustomIcon", java)
 
     def test_theme_role_list_is_collapsed_and_sections_use_grouped_surfaces(self):
         source = os.path.join(ROOT, "inject", "java", "cat", "narezany", "margyt",
@@ -542,7 +551,7 @@ class AccentSourceTest(unittest.TestCase):
                               "SettingsRow.java")
         with open(source, encoding="utf-8") as handle:
             java = handle.read()
-        self.assertIn("Launcher.preview(Launcher.DEFAULT)", java)
+        self.assertIn("AppIcon.preview(AppIcon.DEFAULT)", java)
         self.assertNotIn('glyph.setText("♪")', java)
 
 

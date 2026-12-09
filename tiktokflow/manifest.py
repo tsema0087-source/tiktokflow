@@ -65,6 +65,10 @@ def icon_ids(axml: Axml) -> List[int]:
         attr = axml.attr(app, name)
         if attr is not None and attr.kind == TYPE_REFERENCE and attr.data not in out:
             out.append(attr.data)
+    for entry in launcher_elements(axml):
+        attr = axml.attr(entry, "icon")
+        if attr is not None and attr.kind == TYPE_REFERENCE and attr.data not in out:
+            out.append(attr.data)
     return out
 
 
@@ -87,6 +91,84 @@ def launcher_elements(axml: Axml) -> List[Node]:
             if stack:
                 stack.pop()
     return [node for node, kinds in found.values() if len(kinds) == 2]
+
+
+def _remove_launcher_filter(axml: Axml, entry: Node) -> None:
+    """Remove only the MAIN/LAUNCHER filter from one old launcher component."""
+    try:
+        index = next(i for i, node in enumerate(axml.nodes) if node is entry)
+    except StopIteration:
+        return
+    depth = 1
+    at = index + 1
+    while at < len(axml.nodes) and depth:
+        node = axml.nodes[at]
+        if node.kind == RES_XML_START_ELEMENT:
+            tag = axml.pool.get(node.name)
+            if depth == 1 and tag == "intent-filter":
+                end = at
+                subdepth = 0
+                actions = set()
+                categories = set()
+                while end < len(axml.nodes):
+                    child = axml.nodes[end]
+                    if child.kind == RES_XML_START_ELEMENT:
+                        child_tag = axml.pool.get(child.name)
+                        if child_tag == "action":
+                            actions.add(axml.attr_string(child, "name"))
+                        elif child_tag == "category":
+                            categories.add(axml.attr_string(child, "name"))
+                        subdepth += 1
+                    elif child.kind == RES_XML_END_ELEMENT:
+                        subdepth -= 1
+                        if subdepth == 0:
+                            break
+                    end += 1
+                if MAIN_ACTION in actions and LAUNCHER_CATEGORY in categories:
+                    del axml.nodes[at:end + 1]
+                    continue
+            depth += 1
+        elif node.kind == RES_XML_END_ELEMENT:
+            depth -= 1
+        at += 1
+
+
+def fixed_launcher(axml: Axml, alias_name: str) -> None:
+    """Replace existing launcher filters with one permanent icon entry."""
+    entries = launcher_elements(axml)
+    if not entries:
+        raise ManifestError("this apk has no launcher entry")
+    source = entries[0]
+    target = axml.attr_string(source, "targetActivity") or axml.attr_string(source, "name")
+    if not target:
+        raise ManifestError("the launcher entry has no target activity")
+    ids = icon_ids(axml)
+    if not ids:
+        raise ManifestError("the launcher has no icon resource")
+
+    for entry in entries:
+        _remove_launcher_filter(axml, entry)
+
+    alias = axml.make_element("activity-alias")
+    axml.set_attr(alias, "icon", TYPE_REFERENCE, ids[0])
+    axml.set_attr_string(alias, "name", alias_name)
+    axml.set_attr_string(alias, "targetActivity", target)
+    axml.set_attr_bool(alias, "enabled", True)
+    axml.set_attr_bool(alias, "exported", True)
+    label = axml.attr(source, "label") or axml.attr(application(axml), "label")
+    if label is not None:
+        axml.set_attr(alias, "label", label.kind, label.data, label.raw)
+
+    intent_filter = axml.make_element("intent-filter")
+    action = axml.make_element("action")
+    axml.set_attr_string(action, "name", MAIN_ACTION)
+    category = axml.make_element("category")
+    axml.set_attr_string(category, "name", LAUNCHER_CATEGORY)
+    axml.insert_into(application(axml), [
+        alias, intent_filter, action, axml.close_element(action),
+        category, axml.close_element(category), axml.close_element(intent_filter),
+        axml.close_element(alias),
+    ])
 
 
 def shared_authorities(axml: Axml, package: str) -> List[str]:
@@ -230,79 +312,6 @@ def add_profileable(axml: Axml) -> None:
 
 
 LAUNCH_SINGLE_TASK = 2
-
-
-def launcher_entry(axml: Axml):
-    """What the home screen opens, as (the component, the activity behind it).
-
-    TikTok's own entry is not an activity at all -- it is an `activity-alias`
-    called SplashActivity standing in front of MainActivity. Which is the same
-    trick the icon switcher uses, so the two halves of the answer are both
-    wanted: the component to turn off when another icon is chosen, and the
-    activity every new alias should point at.
-
-    Read by walking the node stream rather than by asking for children: the
-    parsed manifest is a flat run of opens and closes.
-    """
-    from .axml import RES_XML_START_ELEMENT, RES_XML_END_ELEMENT
-
-    name = target = None
-    inside = None
-    saw_main = saw_launcher = False
-    for node in axml.nodes:
-        if node.kind == RES_XML_START_ELEMENT:
-            tag = axml.pool.get(node.name)
-            if tag in ("activity", "activity-alias"):
-                inside = tag
-                name = axml.attr_string(node, "name")
-                target = axml.attr_string(node, "targetActivity") or name
-                saw_main = saw_launcher = False
-            elif inside and tag in ("action", "category"):
-                value = axml.attr_string(node, "name")
-                saw_main |= value == MAIN_ACTION
-                saw_launcher |= value == LAUNCHER_CATEGORY
-        elif node.kind == RES_XML_END_ELEMENT:
-            if axml.pool.get(node.name) == inside:
-                if saw_main and saw_launcher and name and target:
-                    return name, target
-                inside = None
-    raise ManifestError("this apk has no launcher entry to stand in for")
-
-
-def add_icon_alias(axml: Axml, name: str, target: str, icon: int,
-                   label: str, enabled: bool) -> None:
-    """An `activity-alias` that is the same app under a different icon.
-
-    Which icon an app wears is a property of the component the home screen
-    opens, and there is no way to change one at runtime -- so an app that
-    offers a choice ships one component per icon and turns on the one that was
-    chosen. They all point at the same activity, so whichever is on, tapping it
-    opens the app exactly as before.
-    """
-    alias = axml.make_element("activity-alias")
-    axml.set_attr(alias, "icon", TYPE_REFERENCE, icon)
-    axml.set_attr_string(alias, "label", label)
-    axml.set_attr_string(alias, "name", name)
-    axml.set_attr_bool(alias, "enabled", enabled)
-    axml.set_attr_bool(alias, "exported", True)
-    axml.set_attr_string(alias, "targetActivity", target)
-
-    intent_filter = axml.make_element("intent-filter")
-    action = axml.make_element("action")
-    axml.set_attr_string(action, "name", MAIN_ACTION)
-    category = axml.make_element("category")
-    axml.set_attr_string(category, "name", LAUNCHER_CATEGORY)
-
-    axml.insert_into(application(axml), [
-        alias,
-        intent_filter,
-        action,
-        axml.close_element(action),
-        category,
-        axml.close_element(category),
-        axml.close_element(intent_filter),
-        axml.close_element(alias),
-    ])
 
 
 def add_activity(axml: Axml, class_name: str, label: str, theme: int,

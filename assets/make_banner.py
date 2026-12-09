@@ -27,7 +27,7 @@ SUBTITLE = "a TikTok mod for Android"
 
 
 def note(draw, cx, cy, scale):
-    """Beamed eighth note, same geometry as the launcher icon."""
+    """Beamed eighth note used by the settings banner artwork."""
 
     def p(x, y):
         return (cx + (x - 54) * scale, cy + (y - 53) * scale)

@@ -385,7 +385,7 @@ final class SettingsPictures {
         Layout(Context context, Skin skin, boolean newOne) {
             super(context, skin, 200);
             want = newOne ? 1f : 0f;
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
         }
 
         void set(boolean newOne) {
@@ -578,7 +578,7 @@ final class SettingsPictures {
         Copying(Context context, Skin skin, boolean on) {
             super(context, skin, 156);
             this.on = on;
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
         }
 
         void set(boolean on) {
@@ -745,7 +745,7 @@ final class SettingsPictures {
 
         Scream(Context context, Skin skin) {
             super(context, skin, 170);
-            face = Launcher.preview("tilcayo");
+            face = AppIcon.preview(AppIcon.DEFAULT);
         }
 
         @Override

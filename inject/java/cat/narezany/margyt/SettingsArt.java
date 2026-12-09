@@ -154,7 +154,7 @@ final class SettingsArt {
             wantUi = m[0]; wantEye = m[1]; wantBar = m[2]; wantSimple = m[3];
             wantLiked = m[4]; wantCapsule = m[5]; wantSeek = m[6]; wantDate = m[7];
             wantRail = new float[] {m[8], m[9], m[10], m[11]};
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
             setMinimumHeight(Math.round(dp(context, 250)));
         }
 
@@ -546,7 +546,7 @@ final class SettingsArt {
         Chat(Context context, Skin skin) {
             super(context);
             this.skin = skin;
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
         }
 
         Chat state(boolean on, Bitmap sticker) {
@@ -675,7 +675,7 @@ final class SettingsArt {
         Profile(Context context, Skin skin) {
             super(context);
             this.skin = skin;
-            avatar = Launcher.preview("tilcayo");
+            avatar = AppIcon.preview(AppIcon.DEFAULT);
             to = AvatarShape.chosen();
             from = lastShape == null ? to : lastShape;
         }

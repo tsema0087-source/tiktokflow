@@ -338,7 +338,7 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         row.setBackground(background);
 
         ImageView glyph = new ImageView(activity);
-        Bitmap emblem = Launcher.preview(Launcher.DEFAULT);
+        Bitmap emblem = AppIcon.preview(AppIcon.DEFAULT);
         if (emblem != null) glyph.setImageBitmap(emblem);
         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
         GradientDrawable circle = new GradientDrawable();

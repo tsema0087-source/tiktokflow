@@ -4,17 +4,10 @@ Everything else this build does to `resources.arsc` is an overwrite: a colour
 becomes another colour of the same width, a path becomes a path of the same
 length. Nothing grows, which is why nothing has to be moved.
 
-An icon you can choose is different. Android decides an app's launcher icon
-from the manifest, one icon per component, so offering eight of them means
-eight `activity-alias` entries and eight icons for them to point at -- and
-those icons do not exist in TikTok's table. They have to be added.
-
-Two things grow, then. The table's string pool gains the paths of the new
-files, and the table gains a package of its own to hold the entries. A new
-package is used rather than a new type inside TikTok's, because a package is a
-self-contained chunk that can simply be appended: nothing inside anybody
-else's chunk moves, and if the id is wrong the worst case is that eight
-resources do not resolve rather than that eight thousand shift.
+When a mod needs a resource of its own, the path and resource entry do not
+exist in TikTok's table. They have to be added. This helper appends a package
+of its own rather than a new type inside TikTok's: a package is a
+self-contained chunk, so nothing inside anybody else's chunk moves.
 """
 
 from __future__ import annotations

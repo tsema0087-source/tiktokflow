@@ -29,6 +29,7 @@ public final class MargyProvider extends ContentProvider {
         Context context = getContext();
         if (context == null) return true;
         Margy.attach(context);
+        AppIcon.restoreDefault(context);
         try { CrashReports.start(context); } catch(Throwable ignored) {}
         if (!Version.LITE) SocialLibrary.start();
         // before TikTok builds the services the ghost stands in front of
@@ -47,11 +48,6 @@ public final class MargyProvider extends ContentProvider {
         } catch (Throwable error) {
             // the mod failing to start is not a reason for the app not to
             Diary.note("hook failed: " + error);
-        }
-        try {
-            Launcher.settle(context);
-        } catch (Throwable error) {
-            Diary.note("icons: " + error);
         }
         try {
             Badges.start(context);

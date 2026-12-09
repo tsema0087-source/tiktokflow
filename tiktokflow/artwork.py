@@ -118,7 +118,5 @@ COMBINED = BACKGROUND + GLYPH
 # the bitmap the legacy densities are scaled down from
 MASTER_PNG = "icon_out/play/ic_launcher-512.png"
 
-# The icon a fresh install wears, when it is a picture rather than the vectors above: the Vice City one for the
-# GTA VI release (assets/make_vicecity_icon.py). Empty to go back to the mint note. The mint note stays a choice
-# in the settings either way, as "classic".
-DEFAULT_RASTER = "icons/vicecity"
+# The fixed Tiktokflow app icon, including the adaptive icon background layer.
+DEFAULT_RASTER = "icons/tiktokflow"

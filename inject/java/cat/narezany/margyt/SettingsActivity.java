@@ -769,11 +769,6 @@ public class SettingsActivity extends Activity {
         column.addView(wrap(designPicker()));
         column.addView(section(Text.ADVANCED_APPEARANCE));
         column.addView(wrap(advancedAppearance()));
-        LinearLayout icons = card();
-        icons.addView(iconCarousel());
-        icons.addView(line());
-        icons.addView(actionRow("wallpaper", Text.CUSTOM_ICON, null, () -> CustomIcon.pick(this)));
-        column.addView(wrap(icons));
 
         // 2.3.0: the accent is part of the theme now -- a ready theme brings its own, "own colours" has an accent row,
         // and the wallpaper switch takes the accent from the wallpaper with the rest; a separate page left them apart
@@ -1908,7 +1903,7 @@ public class SettingsActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
         TextView label = new TextView(this);
         label.setText(Text.GRADIENT_PREVIEW);
-        label.setTextColor(skin.muted);
+        label.setTextColor(skin.muted());
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         holder.addView(label);
         sample.post(() -> Looks.paint(sample, colours, sample.getText(), gradientDirection));
@@ -3415,106 +3410,6 @@ public class SettingsActivity extends Activity {
                 chosen.getLeft() - (scroll.getWidth() - chosen.getWidth()) / 2), 0));
     }
 
-    /** The launcher icons as pictures to scroll through, the chosen one ringed. */
-    private View iconCarousel() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout head = row();
-        head.addView(icon("image"));
-        head.addView(label(Text.ICON), grow());
-        final TextView named = detail(Launcher.nameOf(Launcher.chosen()));
-        named.setTextColor(skin.text);
-        head.addView(named);
-        box.addView(sized(head, 52));
-
-        LinearLayout strip = new LinearLayout(this);
-        final java.util.List<View> frames = new java.util.ArrayList<View>();
-        View chosen = null;
-        for (String which : Launcher.shown()) {
-            View tile = iconTile(which, frames, named);
-            if (which.equals(Launcher.chosen())) chosen = tile;
-            strip.addView(tile);
-        }
-        // the icons from before 2.1.0, only for whoever had the mod then
-        if (Launcher.legacyOffered()) {
-            TextView legacy = new TextView(this);
-            legacy.setText(Text.ICON_LEGACY);
-            legacy.setTextColor(accentInk());
-            M3Type.titleSmall(legacy);
-            legacy.setGravity(Gravity.CENTER);
-            legacy.setPadding(dp(14), 0, dp(6), dp(22));
-            strip.addView(legacy, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            for (String which : Launcher.LEGACY) {
-                View tile = iconTile(which, frames, named);
-                if (which.equals(Launcher.chosen())) chosen = tile;
-                strip.addView(tile);
-            }
-        }
-        android.widget.HorizontalScrollView scroll = carousel(strip);
-        box.addView(scroll);
-        centre(scroll, chosen);
-        return box;
-    }
-
-    private View iconTile(final String which, final java.util.List<View> frames, final TextView named) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(dp(4), dp(2), dp(4), dp(2));
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        frame.setPadding(dp(4), dp(4), dp(4), dp(4));
-        frame.setTag(which);
-        ImageView picture = new ImageView(this);
-        Bitmap shot = Launcher.preview(which);
-        if (shot != null) picture.setImageBitmap(shot);
-        picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        picture.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
-            }
-        });
-        picture.setClipToOutline(true);
-        frame.addView(picture, new android.widget.FrameLayout.LayoutParams(dp(60), dp(60)));
-        // wrapped, or the column stretched it to the label's width and the ring came out oblong
-        tile.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        frames.add(frame);
-        TextView name = new TextView(this);
-        name.setText(Launcher.nameOf(which));
-        M3Type.line(name, 12, 0.4f);
-        name.setGravity(Gravity.CENTER);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setPadding(0, dp(4), 0, 0);
-        name.setTag("name");
-        tile.addView(name, new LinearLayout.LayoutParams(dp(80), ViewGroup.LayoutParams.WRAP_CONTENT));
-        ring(frames, Launcher.chosen());
-        tile.setOnClickListener(v -> {
-            Launcher.choose(this, which);
-            ring(frames, which);
-            named.setText(Launcher.nameOf(which));
-        });
-        Motion.press(tile);
-        return tile;
-    }
-
-    /** The chosen one ringed in the accent and named in full colour; the rest quiet. */
-    private void ring(java.util.List<View> frames, String chosen) {
-        for (View frame : frames) {
-            boolean on = chosen.equals(frame.getTag());
-            GradientDrawable ring = new GradientDrawable();
-            ring.setCornerRadius(dp(20));
-            ring.setColor(0);
-            if (on) ring.setStroke(dp(3), Accent.colour());
-            frame.setBackground(ring);
-            View tile = (View) frame.getParent();
-            if (tile instanceof ViewGroup) {
-                View name = ((ViewGroup) tile).findViewWithTag("name");
-                if (name instanceof TextView) ((TextView) name).setTextColor(on ? skin.text : skin.muted());
-            }
-        }
-    }
-
     /** narezany's profile with the avatar in the chosen shape, and the shapes to choose from under it. */
     private View avatarShapes() {
         LinearLayout box = new LinearLayout(this);
@@ -4309,10 +4204,6 @@ public class SettingsActivity extends Activity {
             if (Fonts.take(this, source, request == PICK_EMOJI)) markChanged();
             else Toast.makeText(this, Text.FONT_FAILED, Toast.LENGTH_LONG).show();
             rebuild();
-            return;
-        }
-        if (request == CustomIcon.PICK) {
-            CustomIcon.offer(this, source);
             return;
         }
         if (request != PICK_PLUGIN) return;
@@ -5149,7 +5040,7 @@ public class SettingsActivity extends Activity {
         return banner;
     }
 
-    /** Tiktokflow's launcher icon at the top of the settings: the default (Vice City) one, the mint note if that is missing. */
+    /** The fixed Tiktokflow launcher icon at the top of the settings. */
     private android.graphics.drawable.Drawable launcherIcon() {
         if (launcherIcon == null) {
             int size = dp(32);
@@ -5157,8 +5048,8 @@ public class SettingsActivity extends Activity {
             android.graphics.Canvas canvas = new android.graphics.Canvas(out);
             android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
             android.graphics.RectF whole = new android.graphics.RectF(0, 0, size, size);
-            // the icon a fresh install has: the Vice City one, cut to the same rounded square
-            android.graphics.Bitmap vice = Launcher.preview(Launcher.DEFAULT);
+            // the fixed launcher artwork, shown with the same rounded-square mask
+            android.graphics.Bitmap vice = AppIcon.preview(AppIcon.DEFAULT);
             if (vice != null) {
                 android.graphics.Path round = new android.graphics.Path();
                 round.addRoundRect(whole, size * 0.28f, size * 0.28f, android.graphics.Path.Direction.CW);

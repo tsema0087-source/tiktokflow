@@ -204,7 +204,7 @@ class Build:
         self.write_version(manifest_module.version_name(manifest), self.test)
         self.find_anchors(apk)
         self.write_theme(arsc)
-        self.write_shots(manifest)
+        self.write_app_icon(manifest)
 
         self.say("Building the mod's own dex")
         dex_path = self.tools.compile_dex(
@@ -298,9 +298,8 @@ class Build:
         for line in icon_module.replace_everywhere(apk, arsc, manifest, master, self._default_icon_layers()):
             self.detail(line.strip())
 
-        self.say("Icons to choose from")
-        extended = self.add_icon_choices(apk, arsc, manifest)
-        extended = self.add_widget(apk, extended, manifest)
+        manifest_module.fixed_launcher(manifest, PACKAGE + ".FixedLauncher")
+        extended = self.add_widget(apk, arsc.build(), manifest)
         self.add_assets(apk)
         self.add_prerecoloured(apk)
 
@@ -401,7 +400,7 @@ class Build:
         instead, and is decoded once when it is first drawn.
         """
         source = os.path.join(self.root, "icon_out", "mipmap-xxhdpi",
-                              "ic_launcher_foreground.png")
+                              "ic_launcher.png")
         with open(source, "rb") as handle:
             png = base64.b64encode(handle.read()).decode("ascii")
         chunks = [png[at:at + 76] for at in range(0, len(png), 76)]
@@ -650,31 +649,6 @@ class Build:
 
     # --------------------------------------------------------- the icons
 
-    #: what ships, in the order the settings show them
-    ICONS = [
-        ("grafiti", "Графити"),
-        ("shine", "Блестящий"),
-        ("tiktok", "Косплей на ТикТок"),
-        ("doodle", "Doodle"),
-        ("glitch", "Глитч"),
-        ("google", "Google"),
-        ("dotted", "Точечная"),
-        ("terminal", "Терминал"),
-        ("yaai", "You are an idiot!"),
-        ("deled", "сиводня йа нарисават картино"),
-        ("tigr", "айй тигрр"),
-        ("govno", "че за говно"),
-        ("glamour", "Гламурная"),
-        ("tilcayo", "Толстый тилкайо"),
-        # New ones go at the end: a launcher entry is named by its place here,
-        # and a place that changed would change the icon of whoever had picked it.
-        # 2.3.0: the default is the Vice City picture now, so the mint note is a choice like the others
-        ("classic", "Обычный Tiktokflow"),
-    ]
-
-    ICON_PACKAGE = 0x30
-    ICON_ALIAS = "cat.narezany.margyt.Icon"
-
     def _default_icon_png(self) -> str:
         """The bitmap the default icon's sizes are made from: the picture default when there is one."""
         if artwork.DEFAULT_RASTER:
@@ -700,84 +674,42 @@ class Build:
                 layers[key] = out.getvalue()
         return layers
 
-    def _icon_files(self) -> List[str]:
-        return [os.path.join(self.root, "icons", "launcher", key + ".png")
-                for key, _label in self.ICONS]
-
-    def write_shots(self, manifest: Axml) -> None:
-        """The icon list, as the mod sees it: names, components, thumbnails."""
-        entry, _target = manifest_module.launcher_entry(manifest)
-
-        rows = []
-        for index, (key, label) in enumerate(self.ICONS):
-            path = os.path.join(self.root, "icons", "launcher", key + ".png")
-            with open(path, "rb") as handle:
-                raw = handle.read()
-            rows.append((key, label, "%s%d" % (self.ICON_ALIAS, index),
-                         base64.b64encode(raw).decode("ascii")))
-
-        out = os.path.join(self.root, "inject", "java", "cat", "narezany", "margyt",
-                           "Shots.java")
+    def write_app_icon(self, manifest: Axml) -> None:
+        """Write the fixed app icon preview into the dex source."""
+        images = {
+            "DEFAULT_PNG": _thumbnail(self._default_icon_png()),
+        }
+        out = os.path.join(self.root, "inject", "java", "cat", "narezany", "margyt", "AppIcon.java")
         with open(out, "w", encoding="utf-8") as handle:
-            handle.write(
-                "package cat.narezany.margyt;\n\n"
-                "/**\n"
-                " * Written by the build. Do not edit.\n"
-                " *\n"
-                " * The icons this build ships with: what each is called, which\n"
-                " * component wears it, and a picture of it for the settings to show.\n"
-                " * DEFAULT is TikTok's own launcher entry, which is the one that is on\n"
-                " * until another is chosen.\n"
-                " */\n"
-                "final class Shots {\n\n"
-                "    private Shots() {}\n\n"
-                "    static final String DEFAULT = \"%s\";\n\n"
-                "    static final String[] DEFAULT_PNG = %s;\n\n"
-                "    static final String[] KEYS = {\n"
-                % (entry, _chunked(_thumbnail(self._default_icon_png())))
-            )
-            for key, _label, _component, _png in rows:
-                handle.write("        \"%s\",\n" % key)
-            handle.write("    };\n\n    static final String[] LABELS = {\n")
-            for _key, label, _component, _png in rows:
-                handle.write("        \"%s\",\n" % label)
-            handle.write("    };\n\n    static final String[] COMPONENTS = {\n")
-            for _key, _label, component, _png in rows:
-                handle.write("        \"%s\",\n" % component)
-            handle.write("    };\n\n    static final String[][] PNG = {\n")
-            for _key, _label, _component, png in rows:
-                handle.write("        %s,\n" % _chunked(png))
-            handle.write("    };\n}\n")
-        self.detail("%d icons to choose from" % len(rows))
-
-    def add_icon_choices(self, apk: Apk, arsc: Arsc, manifest: Axml):
-        """Put the icons in the apk, in the table, and in the manifest."""
-        entry, target = manifest_module.launcher_entry(manifest)
-        # the aliases take the app's own name; only the picture differs. It
-        # said TikTok here, so picking any icon but the first also renamed the
-        # thing on the home screen
-        label = LABEL
-
-        names = []
-        for index, (key, _label) in enumerate(self.ICONS):
-            path = "res/tiktokflow/%s.png" % key
-            with open(self._icon_files()[index], "rb") as handle:
-                apk.add(path, handle.read())
-            names.append((key, path))
-
-        extended = resadd.add_files(arsc.build(), self.ICON_PACKAGE, "mipmap", names)
-        self.detail("%d icons added to the resource table as package 0x%02X"
-                    % (len(names), self.ICON_PACKAGE))
-
-        for index, (key, name) in enumerate(self.ICONS):
-            res_id = (self.ICON_PACKAGE << 24) | (1 << 16) | index
-            manifest_module.add_icon_alias(
-                manifest, "%s%d" % (self.ICON_ALIAS, index), target, res_id,
-                label, enabled=False)
-        self.detail("%d launcher entries declared, all off but %s"
-                    % (len(self.ICONS), entry.rsplit(".", 1)[-1]))
-        return extended
-
+            handle.write("package cat.narezany.margyt;\n\nfinal class AppIcon {\n")
+            handle.write("    private AppIcon() {}\n    static final String DEFAULT = \"default\";\n")
+            component = manifest_module.launcher_component(manifest)
+            handle.write('    private static final String LEGACY_LAUNCHER = "%s";\n' % component)
+            for name, encoded in images.items():
+                handle.write("    private static final String[] %s = {\n" % name)
+                for at in range(0, len(encoded), 76):
+                    handle.write("        \"%s\",\n" % encoded[at:at + 76])
+                handle.write("    };\n")
+            handle.write("    private static android.graphics.Bitmap fixed;\n"
+                         "    static synchronized android.graphics.Bitmap preview(String which) {\n"
+                         "        android.graphics.Bitmap known = fixed;\n"
+                         "        if (known != null) return known;\n"
+                         "        StringBuilder text = new StringBuilder();\n"
+                         "        for (String part : DEFAULT_PNG) text.append(part);\n"
+                         "        byte[] bytes = android.util.Base64.decode(text.toString(), android.util.Base64.DEFAULT);\n"
+                         "        known = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);\n"
+                         "        fixed = known;\n"
+                         "        return known;\n"
+                         "    }\n"
+                         "    static void restoreDefault(android.content.Context context) {\n"
+                         "        if (context == null) return;\n"
+                         "        try {\n"
+                         "            android.content.pm.PackageManager pm = context.getPackageManager();\n"
+                         "            pm.setComponentEnabledSetting(new android.content.ComponentName(context.getPackageName(), LEGACY_LAUNCHER), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP);\n"
+                         "        } catch (Throwable error) { Diary.note(\"launcher reset: \" + error); }\n"
+                         "        context.getSharedPreferences(Margy.PREFS, android.content.Context.MODE_PRIVATE).edit().remove(\"icon\").remove(\"icons_legacy\").apply();\n"
+                         "    }\n}\n")
+        self.detail("fixed launcher icon embedded; icon selection removed")
     WIDGET = PACKAGE + ".CatWidget"
 
     def add_widget(self, apk: Apk, table: bytes, manifest: Axml) -> bytes:
@@ -1015,17 +947,6 @@ def _tables(keys: List[int], moved: Dict[int, int]) -> str:
             lines.append("        " + ", ".join("0x%08X" % v for v in values[at:at + 6]))
         out.append("    static final int[] %s = {\n%s,\n    };\n" % (name, ",\n".join(lines)))
     return "\n".join(out)
-
-
-def _chunked(encoded: str) -> str:
-    """Base64 as a Java array of pieces.
-
-    A string literal in a class file cannot be longer than 64k of utf-8, and
-    an icon at 192 across can encode to more than that -- which is a build
-    failure rather than anything subtle, and this is the whole of the fix.
-    """
-    pieces = [encoded[at:at + 20000] for at in range(0, len(encoded), 20000)]
-    return "{" + ", ".join('"%s"' % piece for piece in pieces) + "}"
 
 
 def _thumbnail(path: str) -> str:
